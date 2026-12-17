@@ -1,5 +1,5 @@
 // DARTO - zapisuje aplikację w telefonie, żeby startowała szybko i bez internetu
-const CACHE = 'darto-v1';
+const CACHE = 'darto-v2';
 const FILES = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

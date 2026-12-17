@@ -167,8 +167,12 @@ select,input[type=text]{background:#0f1411;border:1px solid var(--line);border-r
 input[type=range]{width:100%}
 .nr{display:flex;gap:8px;margin-bottom:8px}.nr input{flex:1}
 .foot{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
-#calCv{width:100%;height:auto;display:block;border-radius:10px;cursor:crosshair;touch-action:none;background:#000}
-#calHint{font-size:17px;min-height:50px}
+.calhead{display:flex;align-items:center;justify-content:space-between;gap:10px}.calhead h2{margin:0}
+.calfoot{justify-content:flex-start;margin:0 0 12px}
+.calwrap{display:flex;justify-content:center;background:#000;border-radius:10px;overflow:hidden}
+#calCv{display:block;max-width:100%;max-height:60vh;width:auto;height:auto;cursor:crosshair;touch-action:none}
+#calHint{font-size:18px;min-height:52px;margin:10px 0}
+@media(max-width:700px){.box{padding:14px}.box h2{font-size:26px}.calfoot button{padding:8px 12px;font-size:15px}#calCv{max-height:55vh}}
 #toast{position:fixed;left:50%;top:80px;transform:translateX(-50%);background:var(--cream);color:#111;padding:10px 18px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .3s;z-index:20;pointer-events:none;max-width:90vw;text-align:center}
 #toast.on{opacity:1}
 ul.tips{margin:6px 0;padding-left:20px;color:var(--mut)}
@@ -203,10 +207,10 @@ ul.tips{margin:6px 0;padding-left:20px;color:var(--mut)}
 </div></div>
 
 <div class="mod" id="mCal"><div class="box wide">
-  <h2>Kalibracja kamery <span id="calN"></span></h2>
+  <div class="calhead"><h2>Kalibracja kamery <span id="calN"></span></h2><button id="calX">Zamknij</button></div>
   <p id="calHint"></p>
-  <canvas id="calCv" tabindex="0"></canvas>
-  <div class="foot"><button id="calSnap">Nowa klatka</button><button id="calClr">Wyczyść punkty</button><button data-close>Anuluj</button><button class="pri" id="calSave">Zapisz</button></div>
+  <div class="foot calfoot"><button class="pri" id="calAuto">Kalibruj automatycznie</button><button id="calLive">Podgląd na żywo</button><button id="calSnap">Zaznacz ręcznie</button><button id="calCancel">Anuluj</button><button class="pri" id="calSave">Zapisz</button></div>
+  <div class="calwrap"><canvas id="calCv" tabindex="0"></canvas></div>
 </div></div>
 
 <div class="mod" id="mSet"><div class="box">
@@ -779,41 +783,205 @@ $('#cal0').onclick=()=>{hide('#mCams');openCal(0)};
 $('#cal1').onclick=()=>{hide('#mCams');openCal(1)};
 document.querySelectorAll('.cam').forEach(b=>b.addEventListener('click',()=>openCal(+b.dataset.slot)));
 
-/* ---------- kalibracja ---------- */
+/* ---------- kalibracja (automatyczna + ręczna) ---------- */
 let cal=null;
 const cv=$('#calCv');
+function clsOf(r,g,b){
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
+  if(mx<45||d<30||d/mx<0.28)return mx>135?3:0;
+  let h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360;
+  if(h<=22||h>=325)return 1;
+  if(h>=70&&h<=175)return 2;
+  return mx>135?3:0;
+}
+function analyze(src,aw){
+  const sw=src.videoWidth||src.width,sh=src.videoHeight||src.height;if(!sw||!sh)return null;
+  const ah=Math.round(aw*sh/sw),c=document.createElement('canvas');c.width=aw;c.height=ah;
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(src,0,0,aw,ah);
+  const d=x.getImageData(0,0,aw,ah).data,N=aw*ah,cls=new Uint8Array(N),lum=new Uint8Array(N);
+  for(let i=0,j=0;i<N;i++,j+=4){const r=d[j],g=d[j+1],b=d[j+2];lum[i]=(r*77+g*150+b*29)>>8;cls[i]=clsOf(r,g,b)}
+  return{aw,ah,cls,lum};
+}
+function gaussN(M,v){
+  const n=v.length;M=M.map(r=>r.slice());v=v.slice();
+  for(let c=0;c<n;c++){let p=c;for(let r=c+1;r<n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;
+    [M[c],M[p]]=[M[p],M[c]];[v[c],v[p]]=[v[p],v[c]];const q=M[c][c];if(Math.abs(q)<1e-12)return null;
+    for(let r=0;r<n;r++){if(r===c)continue;const f=M[r][c]/q;if(!f)continue;for(let k=c;k<n;k++)M[r][k]-=f*M[c][k];v[r]-=f*v[c]}}
+  return v.map((x,i)=>x/M[i][i]);
+}
+function fitEllipse(P){
+  let mx=0,my=0;P.forEach(p=>{mx+=p[0];my+=p[1]});mx/=P.length;my/=P.length;
+  let s=1;P.forEach(p=>{s=Math.max(s,Math.abs(p[0]-mx),Math.abs(p[1]-my))});
+  const M=[...Array(5)].map(()=>Array(5).fill(0)),v=Array(5).fill(0);
+  for(const p of P){const x=(p[0]-mx)/s,y=(p[1]-my)/s,r=[x*x,x*y,y*y,x,y];
+    for(let i=0;i<5;i++){v[i]+=r[i];for(let j=0;j<5;j++)M[i][j]+=r[i]*r[j]}}
+  const q=gaussN(M,v);if(!q)return null;const[A,B,C,D,E]=q;
+  const det=4*A*C-B*B;if(det<=0)return null;
+  const x0=(B*E-2*C*D)/det,y0=(B*D-2*A*E)/det,F0=A*x0*x0+B*x0*y0+C*y0*y0+D*x0+E*y0-1;
+  const tr=A+C,df=Math.sqrt(((A-C)**2)+B*B),l1=(tr+df)/2,l2=(tr-df)/2;
+  if(l1<=0||l2<=0||F0>=0)return null;
+  let vx=B/2,vy=l2-A;if(Math.hypot(vx,vy)<1e-9){vx=A<=C?1:0;vy=A<=C?0:1}
+  return{cx:mx+x0*s,cy:my+y0*s,a:Math.sqrt(-F0/l2)*s,b:Math.sqrt(-F0/l1)*s,th:Math.atan2(vy,vx)};
+}
+const ellPt=(e,t)=>[e.cx+e.a*Math.cos(t)*Math.cos(e.th)-e.b*Math.sin(t)*Math.sin(e.th),e.cy+e.a*Math.cos(t)*Math.sin(e.th)+e.b*Math.sin(t)*Math.cos(e.th)];
+function findBoard(A){
+  const{aw,ah,cls}=A,N=aw*ah,m=new Uint8Array(N);
+  for(let y=1;y<ah-1;y++)for(let x=1;x<aw-1;x++){const i=y*aw+x;
+    if(cls[i]===1||cls[i]===2){m[i-aw-1]=m[i-aw]=m[i-aw+1]=m[i-1]=m[i]=m[i+1]=m[i+aw-1]=m[i+aw]=m[i+aw+1]=1}}
+  const lab=new Int32Array(N),st=new Int32Array(N);let L=0,best=0,bestN=0,bb=null;
+  for(let i=0;i<N;i++){
+    if(!m[i]||lab[i])continue;L++;let sp=0,k=0,x0=1e9,x1=-1,y0=1e9,y1=-1;st[sp++]=i;lab[i]=L;
+    while(sp){const j=st[--sp];k++;const x=j%aw,y=(j-x)/aw;
+      if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
+      if(x>0&&m[j-1]&&!lab[j-1]){lab[j-1]=L;st[sp++]=j-1}
+      if(x<aw-1&&m[j+1]&&!lab[j+1]){lab[j+1]=L;st[sp++]=j+1}
+      if(y>0&&m[j-aw]&&!lab[j-aw]){lab[j-aw]=L;st[sp++]=j-aw}
+      if(y<ah-1&&m[j+aw]&&!lab[j+aw]){lab[j+aw]=L;st[sp++]=j+aw}}
+    const w=x1-x0+1,h=y1-y0+1;
+    if(w<aw*0.12&&h<ah*0.12)continue;
+    if(w/h>4||h/w>4)continue;
+    if(k/(w*h)>0.55)continue;
+    if(k>bestN){bestN=k;best=L;bb=[x0,y0,x1,y1]}}
+  if(!best)return null;
+  const cx=(bb[0]+bb[2])/2,cy=(bb[1]+bb[3])/2,R=Math.max(bb[2]-bb[0],bb[3]-bb[1]),P=[];
+  for(let k=0;k<180;k++){const t=k/180*2*Math.PI,dx=Math.cos(t),dy=Math.sin(t);let far=-1;
+    for(let r=2;r<R;r+=0.5){const x=Math.round(cx+dx*r),y=Math.round(cy+dy*r);
+      if(x<0||y<0||x>=aw||y>=ah)break;if(lab[y*aw+x]===best)far=r}
+    if(far>0)P.push([cx+dx*far,cy+dy*far])}
+  if(P.length<60)return null;
+  const e=fitEllipse(P);if(!e||e.a<8||e.b<5)return null;
+  return e;
+}
+function ellBox(e){let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let k=0;k<72;k++){const[x,y]=ellPt(e,k/72*2*Math.PI);
+  if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}return[x0,y0,x1,y1]}
+function guidance(e,A){
+  if(!e)return{ok:false,msg:'Nie widzę tarczy. Skieruj kamerę na tarczę i włącz światło. Cała tarcza musi być w kadrze.'};
+  const{aw,ah}=A,[x0,y0,x1,y1]=ellBox(e),ratio=Math.min(e.a,e.b)/Math.max(e.a,e.b);
+  const ang=Math.round(90-Math.acos(Math.min(1,ratio))*180/Math.PI);
+  const info=' (kąt do tarczy około '+ang+'°)';
+  if(x0<aw*0.02||y0<ah*0.02||x1>aw*0.98||y1>ah*0.98)return{ok:false,msg:'Tarcza wychodzi poza kadr. Odsuń telefon albo obróć go, żeby cała tarcza była widoczna.'};
+  if(x1-x0<aw*0.38&&y1-y0<ah*0.38)return{ok:false,msg:'Tarcza jest za mała. Przysuń telefon bliżej, na około 50–80 cm.'};
+  if(ratio>0.93)return{ok:false,msg:'Kamera patrzy prawie na wprost'+info+'. Przesuń telefon bardziej w bok albo w dół, żeby widział tarczę z ukosa (najlepiej 40–55°).'};
+  if(ratio<0.4)return{ok:false,msg:'Kąt jest za płaski'+info+'. Przesuń telefon trochę bardziej przed tarczę.'};
+  const ox=Math.abs((x0+x1)/2-aw/2)/aw,oy=Math.abs((y0+y1)/2-ah/2)/ah;
+  if(ox>0.22||oy>0.22)return{ok:false,msg:'Ustaw tarczę bliżej środka kadru.'};
+  let s=0,n=0;for(let y=Math.max(0,y0|0);y<Math.min(ah,y1);y+=3)for(let x=Math.max(0,x0|0);x<Math.min(aw,x1);x+=3){s+=A.lum[y*aw+(x|0)];n++}
+  if(n&&s/n<60)return{ok:false,msg:'Za ciemno. Dodaj światła na tarczę.'};
+  return{ok:true,msg:'Ustawienie dobre ✓'+info+'. Trzymaj telefon nieruchomo, kalibruję…'};
+}
+const SAMP=(()=>{const s=[];
+  for(let i=0;i<20;i++){const dk=i%2===0,col=dk?1:2,sg=dk?0:3;
+    for(const da of[-7.5,-4,0,4,7.5]){const a=(i*18+da)*Math.PI/180,sn=Math.sin(a),cs=-Math.cos(a),P=(r,e,w)=>s.push([r*sn,r*cs,e,w]);
+      P(163.5,col,1.5);P(168.5,col,1.5);P(100.5,col,1.5);P(105.5,col,1.5);
+      P(157,sg,0.7);P(111,sg,0.7);P(94,sg,0.7);P(62,sg,0.4);P(135,sg,0.4);
+      P(176,-1,1);P(190,-1,0.5)}}
+  s.push([0,0,1,1]);for(let k=0;k<8;k++){const a=k*Math.PI/4+0.2;s.push([11*Math.sin(a),-11*Math.cos(a),2,1],[21*Math.sin(a),-21*Math.cos(a),-1,0.6])}
+  return s})();
+const SMAX=SAMP.reduce((a,v)=>a+(v[2]===-1?v[3]*0.3:v[3]),0);
+function calScore(Hi,A){
+  let s=0;
+  for(const[x,y,e,w] of SAMP){const p=apH(Hi,x,y),px=Math.round(p[0]),py=Math.round(p[1]);
+    if(!(px>=0&&py>=0&&px<A.aw&&py<A.ah)){s-=w;continue}
+    const c=A.cls[py*A.aw+px],col=c===1||c===2;
+    if(e===1||e===2)s+=c===e?w:col?-w:-w*0.3;
+    else if(e===-1)s+=col?-w:w*0.3;
+    else s+=col?-w:c===e?w:0}
+  return s;
+}
+function autoFit(A){
+  const e=findBoard(A);if(!e)return{e:null};
+  const ext=[0,1,2,3].map(()=>null),T=[];for(let k=0;k<360;k++)T.push(ellPt(e,k*Math.PI/180));
+  ext[0]=T.reduce((a,p)=>p[1]<a[1]?p:a);ext[1]=T.reduce((a,p)=>p[0]>a[0]?p:a);
+  ext[2]=T.reduce((a,p)=>p[1]>a[1]?p:a);ext[3]=T.reduce((a,p)=>p[0]<a[0]?p:a);
+  const H0=solveH(CALPTS,ext);if(!H0)return{e};
+  let bestP=null,bestS=-1e9;
+  for(let ph=-18;ph<=18;ph+=1.5){const r=ph*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    const P=CALPTS.map(([x,y])=>apH(H0,x*c-y*s,x*s+y*c)),Hi=solveH(CALPTS,P);if(!Hi)continue;
+    const v=calScore(Hi,A);if(v>bestS){bestS=v;bestP=P}}
+  if(!bestP)return{e};
+  const P=bestP.flat(),pts=()=>[[P[0],P[1]],[P[2],P[3]],[P[4],P[5]],[P[6],P[7]]];
+  const sc=()=>{const Hi=solveH(CALPTS,pts());return Hi?calScore(Hi,A):-1e9};
+  let best=sc();const base=Math.max(A.aw,A.ah)/120;
+  for(const step of[base*3,base*1.5,base*0.75,base*0.4,base*0.2,base*0.1]){let imp=true,it=0;
+    while(imp&&it<40){imp=false;it++;for(let j=0;j<8;j++)for(const d of[step,-step]){P[j]+=d;const v=sc();if(v>best){best=v;imp=true}else P[j]-=d}}}
+  return{e,pts:pts(),q:best/SMAX};
+}
 function openCal(slot){
   const c=cams[slot];if(!c){toast('Najpierw uruchom kamerę '+(slot+1)+' (przycisk „Kamery”)');return}
   const k=store.cal[slot];
-  cal={c,slot,pts:k&&k.pts?k.pts.map(p=>p.slice()):[],sel:-1,drag:false,test:null};
-  $('#calN').textContent=slot+1;snap();show('#mCal');cv.focus();
+  cal={c,slot,pts:k&&k.pts?k.pts.map(p=>p.slice()):[],sel:-1,drag:false,test:null,live:false,ell:null,ellAw:1,ok:0,auto:false,msg:'',lastA:0};
+  $('#calN').textContent=slot+1;show('#mCal');startLive();
 }
-function snap(){
-  const v=cal.c.video;cv.width=v.videoWidth;cv.height=v.videoHeight;
+function closeCal(){hide('#mCal');if(cal)cal.live=false;cal=null}
+function startLive(){
+  if(!cal)return;const v=cal.c.video;cv.width=v.videoWidth;cv.height=v.videoHeight;
+  cal.live=true;cal.ok=0;cal.test=null;cal.msg='Szukam tarczy…';liveTick();
+}
+function liveTick(){
+  if(!cal||!cal.live||!$('#mCal').classList.contains('on'))return;
+  const now=performance.now();
+  if(now-cal.lastA>600){cal.lastA=now;
+    const A=analyze(cal.c.video,320);
+    if(A){const e=findBoard(A),g=guidance(e,A);cal.ell=e;cal.ellAw=A.aw;cal.msg=g.msg;
+      cal.ok=g.ok?cal.ok+1:0;
+      if(cal.ok>=3&&!cal.auto){cal.auto=true;autoCal(true);return}}}
+  calDraw();setTimeout(liveTick,120);
+}
+function freeze(){
+  if(!cal)return;cal.live=false;const v=cal.c.video;cv.width=v.videoWidth;cv.height=v.videoHeight;
   cal.img=document.createElement('canvas');cal.img.width=cv.width;cal.img.height=cv.height;
-  cal.img.getContext('2d').drawImage(v,0,0);calDraw();
+  cal.img.getContext('2d').drawImage(v,0,0);
+}
+function autoCal(automatic){
+  if(!cal)return;freeze();cal.msg='Kalibruję…';calDraw();
+  setTimeout(()=>{
+    if(!cal)return;const A=analyze(cal.img,640),r=A?autoFit(A):{e:null};
+    if(!r.pts||r.q<0.45){
+      cal.msg=(r.e?'Nie udało się dokładnie dopasować tarczy. ':'')+guidance(r.e,A||{aw:1,ah:1,lum:[]}).msg.replace(/ Trzymaj.*$/,'')+' Popraw ustawienie i naciśnij „Kalibruj automatycznie” albo zaznacz punkty ręcznie.';
+      cal.auto=false;calDraw();return}
+    cal.pts=r.pts.map(([x,y])=>[x/A.aw,y/A.ah]);cal.sel=-1;
+    const pct=Math.round(r.q*100);
+    if(automatic&&r.q>=0.7){saveCal(false);cal.msg='Kalibracja zapisana automatycznie ✓ (dopasowanie '+pct+'%). Sprawdź, czy żółta siatka leży na tarczy, i naciśnij „Zamknij”.'}
+    else cal.msg='Tarcza znaleziona (dopasowanie '+pct+'%). Sprawdź żółtą siatkę. Jeśli coś odstaje, przeciągnij punkt palcem, potem naciśnij „Zapisz”.';
+    beep(false);calDraw();
+  },30);
+}
+function saveCal(close){
+  if(!cal)return;
+  if(cal.pts.length<4){toast('Brakuje punktów kalibracji');return}
+  store.cal[cal.slot]={pts:cal.pts.map(p=>p.slice()),label:cal.c.label};save();
+  applyCal(cal.c);drawOverlay(cal.c);toast('Kalibracja kamery '+(cal.slot+1)+' zapisana');
+  if(close)closeCal();
 }
 function calDraw(){
+  if(!cal)return;
   const x=cv.getContext('2d'),W=cv.width,H=cv.height;
-  x.drawImage(cal.img,0,0);
+  if(cal.live)x.drawImage(cal.c.video,0,0,W,H);else if(cal.img)x.drawImage(cal.img,0,0);
+  const lw=Math.max(2,W/400);
+  if(cal.live&&cal.ell){const e=cal.ell,k=W/cal.ellAw;x.strokeStyle=cal.ok?'#1f9d55':'#ffd23f';x.lineWidth=lw*1.5;x.beginPath();
+    for(let i=0;i<=72;i++){const[a,b]=ellPt(e,i/72*2*Math.PI);i?x.lineTo(a*k,b*k):x.moveTo(a*k,b*k)}x.stroke()}
   const px=cal.pts.map(([a,b])=>[a*W,b*H]);
-  if(px.length===4){const Hi=solveH(CALPTS,px);if(Hi)drawWire(x,Hi,'rgba(255,210,63,.85)',Math.max(1,W/640))}
-  px.forEach(([a,b],i)=>{x.fillStyle=i===cal.sel?'#ffd23f':'#e0313f';x.beginPath();x.arc(a,b,Math.max(4,W/150),0,7);x.fill();
-    x.fillStyle='#fff';x.font=`bold ${Math.round(W/45)}px sans-serif`;x.fillText(['20','6','3','11'][i],a+W/90,b-W/90)});
-  if(cal.test){const a=cal.test.u*W,b=cal.test.v*H;x.strokeStyle='#4dd6ff';x.lineWidth=Math.max(2,W/400);x.beginPath();x.arc(a,b,W/90,0,7);x.stroke()}
-  if(cal.drag&&cal.sel>=0){
-    const[a,b]=px[cal.sel],z=4,s=Math.round(W/6);
+  if(px.length===4){const Hi=solveH(CALPTS,px);if(Hi)drawWire(x,Hi,cal.live?'rgba(255,210,63,.45)':'rgba(255,210,63,.9)',Math.max(1,W/640))}
+  if(!cal.live)px.forEach(([a,b],i)=>{x.fillStyle=i===cal.sel?'#ffd23f':'#e0313f';x.beginPath();x.arc(a,b,Math.max(6,W/110),0,7);x.fill();
+    x.fillStyle='#fff';x.font=`bold ${Math.round(W/40)}px sans-serif`;x.fillText(['20','6','3','11'][i],a+W/80,b-W/80)});
+  if(cal.test&&!cal.live){const a=cal.test.u*W,b=cal.test.v*H;x.strokeStyle='#4dd6ff';x.lineWidth=lw;x.beginPath();x.arc(a,b,W/90,0,7);x.stroke()}
+  if(cal.drag&&cal.sel>=0&&cal.img){
+    const[a,b]=px[cal.sel],z=4,s=Math.round(Math.min(W,H)/3);
     x.save();x.fillStyle='#000';x.fillRect(6,6,s+8,s+8);x.imageSmoothingEnabled=false;
     x.drawImage(cal.img,a-s/(2*z),b-s/(2*z),s/z,s/z,10,10,s,s);
     x.strokeStyle='#ffd23f';x.lineWidth=1;x.beginPath();x.moveTo(10+s/2,10);x.lineTo(10+s/2,10+s);x.moveTo(10,10+s/2);x.lineTo(10+s,10+s/2);x.stroke();x.restore()}
-  $('#calHint').textContent=cal.pts.length<4
-    ?`Kliknij punkt ${cal.pts.length+1} z 4: zewnętrzna krawędź pola podwójnego, ${CALNAMES[cal.pts.length]}.`
-    :'Przeciągnij punkty, aż żółta siatka pokryje tarczę. Strzałki przesuwają wybrany punkt o 1 piksel. Kliknięcie w tarczę pokazuje wynik testowy.'+(cal.test?' Test: '+cal.test.l:'');
+  let h=cal.msg;
+  if(!cal.live&&!h)h=cal.pts.length<4?`Dotknij punkt ${cal.pts.length+1} z 4: zewnętrzna krawędź pola podwójnego, ${CALNAMES[cal.pts.length]}.`
+    :'Przeciągnij punkty, aż żółta siatka pokryje tarczę. Dotknięcie tarczy pokazuje wynik testowy.';
+  if(cal.test&&!cal.live)h+=' Test: '+cal.test.l;
+  $('#calHint').textContent=h;
 }
 const cpos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
 cv.addEventListener('pointerdown',e=>{
-  if(!cal)return;const[u,v]=cpos(e),r=cv.getBoundingClientRect();let hit=-1;
-  cal.pts.forEach(([a,b],i)=>{if(Math.hypot((a-u)*r.width,(b-v)*r.height)<18)hit=i});
+  if(!cal)return;
+  if(cal.live){freeze();cal.msg='';calDraw();return}
+  cal.msg='';const[u,v]=cpos(e),r=cv.getBoundingClientRect();let hit=-1;
+  cal.pts.forEach(([a,b],i)=>{if(Math.hypot((a-u)*r.width,(b-v)*r.height)<24)hit=i});
   if(hit>=0){cal.sel=hit;cal.drag=true;cv.setPointerCapture(e.pointerId)}
   else if(cal.pts.length<4){cal.pts.push([u,v]);cal.sel=cal.pts.length-1;cal.drag=true;cv.setPointerCapture(e.pointerId)}
   else{const W=cv.width,H=cv.height,Hc=solveH(cal.pts.map(([a,b])=>[a*W,b*H]),CALPTS);
@@ -823,16 +991,16 @@ cv.addEventListener('pointerdown',e=>{
 cv.addEventListener('pointermove',e=>{if(!cal||!cal.drag)return;cal.pts[cal.sel]=cpos(e);calDraw()});
 cv.addEventListener('pointerup',()=>{if(cal){cal.drag=false;calDraw()}});
 cv.addEventListener('keydown',e=>{
-  if(!cal||cal.sel<0)return;const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d)return;
+  if(!cal||cal.live||cal.sel<0)return;const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d)return;
   e.preventDefault();const p=cal.pts[cal.sel];p[0]+=d[0]/cv.width;p[1]+=d[1]/cv.height;calDraw();
 });
-$('#calSnap').onclick=snap;
-$('#calClr').onclick=()=>{cal.pts=[];cal.sel=-1;cal.test=null;calDraw()};
-$('#calSave').onclick=()=>{
-  if(cal.pts.length<4){toast('Zaznacz wszystkie 4 punkty');return}
-  store.cal[cal.slot]={pts:cal.pts,label:cal.c.label};save();
-  applyCal(cal.c);drawOverlay(cal.c);hide('#mCal');toast('Kalibracja kamery '+(cal.slot+1)+' zapisana');cal=null;
-};
+$('#calLive').onclick=()=>{if(cal){cal.auto=true;startLive()}};
+$('#calAuto').onclick=()=>autoCal(false);
+$('#calSnap').onclick=()=>{if(!cal)return;freeze();cal.pts=[];cal.sel=-1;cal.test=null;cal.msg='';calDraw()};
+$('#calX').onclick=closeCal;
+$('#calCancel').onclick=closeCal;
+$('#calSave').onclick=()=>saveCal(true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#mCal').classList.contains('on'))closeCal();else document.querySelectorAll('.mod.on').forEach(m=>m.classList.remove('on'))}});
 
 /* ---------- ustawienia ---------- */
 const SL=[['diffT','Próg różnicy jasności',8,80,1,''],['minArea','Min. wielkość rzutki',10,500,5,' px'],['maxArea','Maks. wielkość rzutki',1000,40000,500,' px'],
