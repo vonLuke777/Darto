@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DARTO</title>
+<meta name="theme-color" content="#0b0e0c">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b0e0c;--panel:#141a16;--line:#26302a;--ink:#f3efe4;--mut:#9aa69e;--red:#e0313f;--green:#1f9d55;--cream:#efe3c4;--acc:#ffd23f;--cond:"Barlow Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{background:#1d2520;border:1px solid var(--line);border-radius:10px;padding:10px 16px;cursor:pointer;min-height:44px}
+button:hover{border-color:#4a5a50}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:#111;border-color:var(--acc);font-weight:700}
+.mut{color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:8px;font:800 32px/1 var(--cond);letter-spacing:.02em}
+.logo span{color:var(--red)}
+#mode{color:var(--mut);font:600 20px var(--cond)}
+.pill{padding:6px 14px;border-radius:99px;background:#1d2520;font-weight:600;font-size:15px}
+.pill.ready{background:var(--green);color:#fff}.pill.move{background:var(--acc);color:#111}.pill.takeout{background:var(--red);color:#fff}
+header .sp{flex:1}
+#heard{color:var(--mut);font-size:15px;max-width:30vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#heard.ok{color:var(--acc)}
+#bMic.pri{background:var(--red);border-color:var(--red);color:#fff}
+</style>
+<header>
+  <div class="logo"><svg width="30" height="30" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="19" fill="#1a1a1a"/><circle r="15" fill="#1f9d55"/><circle r="11" fill="#efe3c4"/><circle r="7" fill="#e0313f"/><circle r="3" fill="#1f9d55"/></svg>DAR<span>TO</span></div>
+  <div id="mode"></div>
+  <div class="sp"></div>
+  <div id="heard" title="Ostatnio usłyszana komenda"></div>
+  <div id="pill" class="pill">Start…</div>
+  <button id="bNew">Nowa gra</button>
+  <button id="bCams">Kamery</button>
+  <button id="bSet">Ustawienia</button>
+  <button id="bMic" title="Komendy głosowe">Mikrofon: wył.</button>
+  <button id="bFs" title="Skrót: F">Pełny ekran</button>
+  <button id="bDet" title="Skrót: P">Wstrzymaj detekcję</button>
+</header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr);gap:16px;padding:16px;height:calc(100vh - 66px)}
+@media(max-width:1000px){body{overflow:auto}main{grid-template-columns:minmax(0,1fr);height:auto}}
+#talk{position:fixed;right:16px;bottom:16px;width:68px;height:68px;border-radius:50%;background:var(--red);border:0;color:#fff;font:800 15px var(--cond);z-index:4;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+#talk.on{background:var(--acc);color:#111}
+#players{display:flex;flex-direction:column;gap:10px;overflow:auto}
+.pc{background:var(--panel);border:2px solid transparent;border-radius:14px;padding:12px 16px;display:flex;align-items:center;gap:12px}
+.pc.cur{border-color:var(--acc);background:#1b2219}
+.pc.win{border-color:var(--green)}
+.pc .nm{font:700 24px/1.1 var(--cond)}
+.pc .bg{font:800 52px/1 var(--cond)}
+.pc .sb{color:var(--mut);font-size:14px}
+.ck{width:100%;border-collapse:collapse;font:700 28px/1.2 var(--cond);text-align:center;background:var(--panel);border-radius:14px;overflow:hidden}
+.ck th,.ck td{padding:6px 4px;border-bottom:1px solid var(--line)}
+.ck thead th{font-size:22px}
+.ck th.cur{color:var(--acc)}
+.ck td.cl{color:var(--green)}
+.ck tr.pt td{color:var(--acc);font-size:34px}
+#center{display:flex;flex-direction:column;gap:14px;background:var(--panel);border-radius:18px;padding:20px;justify-content:center;text-align:center}
+#cName{font:700 clamp(28px,3.4vw,54px)/1 var(--cond);color:var(--acc)}
+#cBig{font:800 clamp(110px,15vw,260px)/.9 var(--cond);letter-spacing:-.02em}
+#cTgt{color:var(--mut);font-size:20px}
+#slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,.8fr);gap:10px}
+.slot{background:#0f1411;border:1px solid var(--line);border-radius:12px;padding:12px 6px;font:700 clamp(26px,3vw,48px)/1 var(--cond);min-height:84px}
+.slot.tot{background:transparent;border-color:transparent;color:var(--acc);cursor:default}
+#co{font:700 28px var(--cond);color:var(--cream);min-height:36px}
+#msg{font:800 44px/1 var(--cond);color:var(--red);min-height:44px}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#side{display:flex;flex-direction:column;gap:12px;overflow:auto}
+#board{width:100%;max-height:52vh}
+.cams{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.cam{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:16/9;border:1px solid var(--line);cursor:pointer}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+.cam .cl{position:absolute;left:6px;bottom:4px;font-size:12px;background:rgba(0,0,0,.65);padding:2px 6px;border-radius:6px}
+.cam:not(.on)::after{content:"Kamera wyłączona";position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-size:13px}
+@media(max-width:700px){
+  header{padding:8px 10px;gap:6px;flex-wrap:nowrap;overflow-x:auto}header>*{flex:none}.logo{font-size:24px}#mode,#heard{display:none}
+  header button{padding:6px 10px;min-height:40px;font-size:14px}
+  main{padding:10px;gap:10px;display:flex;flex-direction:column}
+  #center{order:-1;padding:14px;gap:10px}
+  #cBig{font-size:clamp(90px,30vw,150px)}
+  .slot{min-height:58px;font-size:30px;padding:8px 4px}
+  #co{font-size:22px}#msg{font-size:32px;min-height:0}
+  .pc{padding:8px 12px}.pc .bg{font-size:36px}.pc .nm{font-size:20px}
+  #board{max-height:42vh}
+  #kpg{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+@media(orientation:landscape) and (max-height:560px){
+  header{padding:4px 10px;flex-wrap:nowrap;overflow-x:auto}header>*{flex:none}#mode{display:none}.logo{font-size:22px}header button{min-height:36px;padding:4px 10px;font-size:14px}
+  main{height:calc(100vh - 50px);padding:8px;gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,.9fr)}
+  body{overflow:hidden}#center{justify-content:flex-start;overflow:auto;gap:6px;padding:10px}#co{min-height:0;font-size:20px}#msg{min-height:0;font-size:26px}#center .row button{min-height:38px;padding:6px 12px}#cBig{font-size:clamp(70px,22vh,140px)}.slot{min-height:46px;font-size:26px}
+  #side .mut{display:none}
+}
+</style>
+<main>
+  <section id="players"></section>
+  <section id="center">
+    <div id="cName">Brak gry</div>
+    <div id="cBig">–</div>
+    <div id="cTgt"></div>
+    <div id="slots"></div>
+    <div id="co"></div>
+    <div id="msg"></div>
+    <div class="row">
+      <button id="bUndo" title="Skrót: Backspace">Cofnij</button>
+      <button id="bKp" title="Skrót: K">Wpisz ręcznie</button>
+      <button id="bNext" class="pri" title="Skrót: Enter">Następny gracz</button>
+    </div>
+  </section>
+  <aside id="side">
+    <svg id="board" viewBox="-200 -200 400 400" role="img" aria-label="Tarcza z rzutkami bieżącej tury"></svg>
+    <div class="cams">
+      <div class="cam" id="cam0" data-slot="0" title="Kliknij, żeby skalibrować"><video muted playsinline></video><canvas></canvas><div class="cl">Kamera 1</div></div>
+      <div class="cam" id="cam1" data-slot="1" title="Kliknij, żeby skalibrować"><video muted playsinline></video><canvas></canvas><div class="cl">Kamera 2</div></div>
+    </div>
+    <p class="mut" style="margin:0;font-size:13px">Kliknij podgląd kamery, żeby ją skalibrować. Żółta siatka powinna leżeć dokładnie na tarczy.</p>
+  </aside>
+</main>
+
+<style>
+#kp{position:fixed;left:0;right:0;bottom:0;background:#101512;border-top:1px solid var(--line);padding:12px 16px;display:none;z-index:5}
+#kp.on{display:block}
+#kp .top{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+#kp .top b{flex:1;font:700 22px var(--cond)}
+#kpg{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:6px}
+#kp button{font:700 22px var(--cond);padding:6px 0}
+#kp .m{padding:6px 18px}
+#kp .m.sel{background:var(--acc);color:#111}
+</style>
+<div id="kp">
+  <div class="top"><b id="kpT">Wpisz rzut ręcznie</b>
+    <button class="m" data-m="1">Single</button><button class="m" data-m="2">Double</button><button class="m" data-m="3">Triple</button>
+    <button id="kpX">Zamknij</button></div>
+  <div id="kpg"></div>
+</div>
+
+<style>
+.mod{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;place-items:center;z-index:10;padding:16px}
+.mod.on{display:grid}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;width:min(900px,100%);max-height:94vh;overflow:auto}
+.box.wide{width:min(1200px,100%)}
+.box h2{font:800 36px/1 var(--cond);margin:0 0 14px}
+.box h3{font:700 22px var(--cond);margin:18px 0 8px}
+.modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.modes button{text-align:left;padding:12px}
+.modes button b{display:block;font:700 22px var(--cond)}
+.modes button small{color:var(--mut)}
+.modes button.sel{background:#173b27;border-color:var(--green)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mut)}
+label.c{display:flex;gap:8px;align-items:center;min-height:44px}
+label.c input{width:22px;height:22px}
+select,input[type=text]{background:#0f1411;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;min-height:44px}
+input[type=range]{width:100%}
+.nr{display:flex;gap:8px;margin-bottom:8px}.nr input{flex:1}
+.foot{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+#calCv{width:100%;height:auto;display:block;border-radius:10px;cursor:crosshair;touch-action:none;background:#000}
+#calHint{font-size:17px;min-height:50px}
+#toast{position:fixed;left:50%;top:80px;transform:translateX(-50%);background:var(--cream);color:#111;padding:10px 18px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .3s;z-index:20;pointer-events:none;max-width:90vw;text-align:center}
+#toast.on{opacity:1}
+ul.tips{margin:6px 0;padding-left:20px;color:var(--mut)}
+</style>
+
+<div class="mod" id="mNew"><div class="box">
+  <h2>Nowa gra</h2>
+  <div class="modes" id="modes"></div>
+  <h3>Opcje</h3>
+  <div class="grid2" id="opts"></div>
+  <h3>Gracze</h3>
+  <div id="names"></div>
+  <button id="addP">Dodaj gracza</button>
+  <div class="foot"><button data-close>Anuluj</button><button class="pri" id="startG">Start</button></div>
+</div></div>
+
+<div class="mod" id="mCams"><div class="box">
+  <h2>Kamery</h2>
+  <p id="camMsg" class="mut"></p>
+  <div class="grid2">
+    <label class="f">Kamera 1<select id="sel0"></select></label>
+    <label class="f">Kamera 2<select id="sel1"></select></label>
+  </div>
+  <h3>Jak ustawić kamery</h3>
+  <ul class="tips">
+    <li>Kamery po bokach tarczy, około 30–60 cm od niej, patrzące na tarczę z ukosa (35–55° do powierzchni). Najlepiej jedna z lewej, druga z prawej strony u góry.</li>
+    <li>Kamery muszą stać nieruchomo. Każde poruszenie wymaga nowej kalibracji.</li>
+    <li>Równe światło LED wokół tarczy, bez słońca z okna i bez migających świetlówek.</li>
+    <li>Rzutka powinna być widoczna z boku jako kreska. Grot jest wąskim końcem, lotka szerokim.</li>
+  </ul>
+  <div class="foot"><button data-close>Anuluj</button><button id="cal0">Kalibruj kamerę 1</button><button id="cal1">Kalibruj kamerę 2</button><button class="pri" id="camGo">Uruchom kamery</button></div>
+</div></div>
+
+<div class="mod" id="mCal"><div class="box wide">
+  <h2>Kalibracja kamery <span id="calN"></span></h2>
+  <p id="calHint"></p>
+  <canvas id="calCv" tabindex="0"></canvas>
+  <div class="foot"><button id="calSnap">Nowa klatka</button><button id="calClr">Wyczyść punkty</button><button data-close>Anuluj</button><button class="pri" id="calSave">Zapisz</button></div>
+</div></div>
+
+<div class="mod" id="mSet"><div class="box">
+  <h2>Ustawienia</h2>
+  <h3>Wykrywanie rzutek</h3>
+  <div class="grid2" id="sl"></div>
+  <p class="mut" id="live" style="font-size:14px"></p>
+  <h3>Dźwięk i podgląd</h3>
+  <label class="c"><input type="checkbox" id="tBeep"> Sygnał dźwiękowy przy każdej rzutce</label>
+  <label class="c"><input type="checkbox" id="tVoice"> Głos lektora (wynik tury, gracz)</label>
+  <label class="c"><input type="checkbox" id="tVoiceDart"> Lektor czyta każdą rzutkę</label>
+  <label class="c"><input type="checkbox" id="tDebug"> Pokaż maskę wykrytych zmian na podglądzie kamer (różowa)</label>
+  <h3>Asystent Claude („Hej Darto”)</h3>
+  <div class="grid2">
+    <label class="f">Klucz API Anthropic<input type="password" id="apiKey" placeholder="sk-ant-…" autocomplete="off"></label>
+    <label class="f">Model<input type="text" id="model"></label>
+  </div>
+  <label class="c"><input type="checkbox" id="tWake"> Reaguj na komendy tylko po „Hej Darto”</label>
+  <p class="mut" style="font-size:14px;margin:4px 0">Klucz zostaje tylko w tym komputerze. Powiedz „Hej Darto”, poczekaj na „Słucham” i mów normalnie, np. „druga rzutka Marka to była potrójna szesnastka” albo „zagrajmy cricket, Ania, Marek i ja”. Możesz też powiedzieć wszystko jednym zdaniem: „Hej Darto, cofnij”.</p>
+  <div class="nr"><input type="text" id="cmdTxt" placeholder="Test bez mikrofonu: wpisz polecenie" aria-label="Polecenie testowe"><button id="cmdGo">Wyślij</button></div>
+  <h3>Komendy głosowe</h3>
+  <ul class="tips">
+    <li><b>„Gra 501”</b>, „gra 301”, „gra cricket”, „gra dookoła zegara”, „gra shanghai”, „gra bob”, „gra trening”: start gry. Można dodać liczbę graczy, np. „gra 501 trzech graczy”.</li>
+    <li><b>„Dalej”</b> lub „następny”: kolej następnego gracza. <b>„Cofnij”</b>: cofa ostatnią rzutkę.</li>
+    <li><b>„Rzut potrójna dwadzieścia”</b>, „rzut podwójna 16”, „rzut bull”, „rzut 25”, „rzut pudło”: ręcznie dodaje rzutkę.</li>
+    <li><b>„Popraw drugą na podwójna osiem”</b>: zmienia rzutkę w tej turze.</li>
+    <li><b>„Wynik”</b> lub „ile zostało”: lektor czyta stan gry. <b>„Pauza”</b> / <b>„wznów”</b>: wykrywanie rzutek.</li>
+    <li><b>„Gracze 3”</b>: ustawia liczbę graczy na następną grę.</li>
+  </ul>
+  <h3>Wskazówki</h3>
+  <ul class="tips">
+    <li>Fałszywe rzutki: podnieś „Próg różnicy jasności” albo „Min. wielkość rzutki”.</li>
+    <li>Rzutki niewykrywane: obniż te progi i włącz podgląd maski, żeby zobaczyć, co widzi kamera.</li>
+    <li>Wyjmowanie rzutek nie zmienia gracza: obniż „Próg ręki”. Rzutka liczona jako ręka: podnieś go.</li>
+  </ul>
+  <div class="foot"><button id="setReset">Przywróć domyślne</button><button class="pri" data-close>Gotowe</button></div>
+</div></div>
+
+<div id="toast"></div>
+<button id="talk" title="Naciśnij i powiedz polecenie" aria-label="Powiedz polecenie">MÓW</button>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+
+/* ---------- pamięć ---------- */
+const LS='tojeto.v1';
+let store={};
+try{store=JSON.parse(localStorage.getItem(LS))||{}}catch(e){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(store))}catch(e){}};
+const DEF={diffT:28,minArea:40,maxArea:9000,handPct:3,settle:450,roiR:250,voice:true,voiceDart:true,debug:false,proc:640,voiceCmd:false,beep:true,apiKey:'',model:'claude-haiku-5-5',wakeOnly:true};
+const S=Object.assign({},DEF,store.settings||{});
+store.cal=store.cal||{};
+
+let toastT;
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2600)}
+function show(id){$(id).classList.add('on')}
+function hide(id){$(id).classList.remove('on')}
+const modalOpen=()=>!!document.querySelector('.mod.on');
+
+/* ---------- lektor ---------- */
+let speakEnd=0,quiet=false;
+function say(t){
+  if(quiet||!t||!S.voice||!('speechSynthesis' in window))return;
+  try{const u=new SpeechSynthesisUtterance(String(t));u.lang='pl-PL';
+    const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith('pl'));if(v)u.voice=v;
+    u.rate=1.05;u.onend=()=>{speakEnd=performance.now()};speechSynthesis.speak(u)}catch(e){}
+}
+
+/* ---------- sygnał dźwiękowy rzutki ---------- */
+let actx=null;
+function audio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}return actx}
+function beep(miss){
+  if(!S.beep)return;const a=audio();if(!a)return;
+  try{const t=a.currentTime,o=a.createOscillator(),g=a.createGain();
+    o.type=miss?'triangle':'sine';
+    o.frequency.setValueAtTime(miss?320:1300,t);o.frequency.exponentialRampToValueAtTime(miss?220:1800,t+(miss?0.2:0.07));
+    g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.6,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+(miss?0.28:0.16));
+    o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+0.32)}catch(e){}
+}
+document.addEventListener('pointerdown',audio,{once:true});
+
+/* ---------- geometria tarczy (mm) ---------- */
+const RAD={ib:6.35,ob:15.9,ti:99,to:107,di:162,do:170};
+const ORD=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
+function mk(n,m){
+  if(!n||!m)return{n:0,m:0,v:0,l:'Pudło'};
+  if(n===25){m=Math.min(m,2);return{n,m,v:25*m,l:m===2?'BULL':'25'}}
+  return{n,m,v:n*m,l:(m===3?'T':m===2?'D':'')+n};
+}
+function scoreAt(x,y){
+  const r=Math.hypot(x,y);
+  if(r>RAD.do)return mk(0,0);
+  if(r<=RAD.ib)return mk(25,2);
+  if(r<=RAD.ob)return mk(25,1);
+  const a=(Math.atan2(x,-y)*180/Math.PI+369)%360;
+  const n=ORD[Math.floor(a/18)%20];
+  const m=r>=RAD.di?2:(r>=RAD.ti&&r<=RAD.to?3:1);
+  return mk(n,m);
+}
+const spoken=d=>!d.v?'pudło':d.n===25?(d.m===2?'bull':'dwadzieścia pięć'):(d.m===3?'potrójna ':d.m===2?'podwójna ':'')+d.n;
+
+/* ---------- homografia ---------- */
+function solveH(s,d){
+  const A=[],b=[];
+  for(let i=0;i<4;i++){const[x,y]=s[i],[X,Y]=d[i];
+    A.push([x,y,1,0,0,0,-x*X,-y*X]);b.push(X);
+    A.push([0,0,0,x,y,1,-x*Y,-y*Y]);b.push(Y)}
+  for(let c=0;c<8;c++){
+    let p=c;for(let r=c+1;r<8;r++)if(Math.abs(A[r][c])>Math.abs(A[p][c]))p=r;
+    [A[c],A[p]]=[A[p],A[c]];[b[c],b[p]]=[b[p],b[c]];
+    const v=A[c][c];if(Math.abs(v)<1e-12)return null;
+    for(let r=0;r<8;r++){if(r===c)continue;const f=A[r][c]/v;if(!f)continue;
+      for(let k=c;k<8;k++)A[r][k]-=f*A[c][k];b[r]-=f*b[c]}
+  }
+  const h=b.map((v,i)=>v/A[i][i]);h.push(1);return h;
+}
+const apH=(H,x,y)=>{const w=H[6]*x+H[7]*y+H[8];return[(H[0]*x+H[1]*y+H[2])/w,(H[3]*x+H[4]*y+H[5])/w]};
+const CALPTS=[[0,-170],[170,0],[0,170],[-170,0]];
+const CALNAMES=['środek pola 20 (góra)','środek pola 6 (prawa strona)','środek pola 3 (dół)','środek pola 11 (lewa strona)'];
+
+function drawWire(x,Hi,col,lw){
+  x.strokeStyle=col;x.lineWidth=lw;
+  for(const r of [RAD.ob,RAD.ti,RAD.to,RAD.di,RAD.do]){
+    x.beginPath();
+    for(let i=0;i<=72;i++){const a=i/72*2*Math.PI;const[p,q]=apH(Hi,r*Math.sin(a),-r*Math.cos(a));i?x.lineTo(p,q):x.moveTo(p,q)}
+    x.stroke()}
+  for(let k=0;k<20;k++){const a=(k*18+9)*Math.PI/180;
+    const[p1,q1]=apH(Hi,RAD.ob*Math.sin(a),-RAD.ob*Math.cos(a));const[p2,q2]=apH(Hi,RAD.do*Math.sin(a),-RAD.do*Math.cos(a));
+    x.beginPath();x.moveTo(p1,q1);x.lineTo(p2,q2);x.stroke()}
+}
+
+/* ---------- kamery ---------- */
+const cams=[null,null];
+let camDevs=[];
+async function listDevices(){
+  try{const t=await navigator.mediaDevices.getUserMedia({video:true});t.getTracks().forEach(x=>x.stop())}
+  catch(e){toast('Brak dostępu do kamery: '+e.message)}
+  const all=await navigator.mediaDevices.enumerateDevices();
+  return all.filter(d=>d.kind==='videoinput');
+}
+async function startCam(slot,deviceId,label){
+  stopCam(slot);if(!deviceId)return;
+  const vc=deviceId==='__env'?{facingMode:{ideal:'environment'}}:{deviceId:{exact:deviceId}};
+  if(deviceId==='__env'&&!label)label='Tylna kamera telefonu';
+  const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:Object.assign(vc,{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}})});
+  const box=$('#cam'+slot),video=box.querySelector('video');
+  video.srcObject=stream;await video.play().catch(()=>{});
+  await new Promise(r=>{if(video.videoWidth)r();else video.onloadedmetadata=()=>r()});
+  const W=S.proc,H=Math.round(W*video.videoHeight/video.videoWidth);
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const c={slot,deviceId,label,stream,video,W,H,cv,ctx:cv.getContext('2d',{willReadFrequently:true}),ov:box.querySelector('canvas'),
+    prev:null,ref:null,Hc:null,Hi:null,roi:null,roiN:0,tip:null,mask:null,motion:0,lastArea:0};
+  cams[slot]=c;box.style.aspectRatio=W+'/'+H;box.classList.add('on');
+  box.querySelector('.cl').textContent=label||('Kamera '+(slot+1));
+  applyCal(c);drawOverlay(c);
+}
+function stopCam(slot){
+  const c=cams[slot];
+  if(c){c.stream.getTracks().forEach(t=>t.stop());c.video.srcObject=null;const o=c.ov;o.getContext('2d').clearRect(0,0,o.width,o.height)}
+  cams[slot]=null;$('#cam'+slot).classList.remove('on');
+}
+function applyCal(c){
+  c.Hc=c.Hi=c.roi=null;c.ref=c.prev=null;c.roiN=0;
+  const k=store.cal[c.slot];if(!k||!k.pts||k.pts.length<4)return;
+  const px=k.pts.map(([x,y])=>[x*c.W,y*c.H]);
+  c.Hc=solveH(px,CALPTS);c.Hi=solveH(CALPTS,px);if(!c.Hc||!c.Hi){c.Hc=c.Hi=null;return}
+  const [cx,cy]=apH(c.Hi,0,0),H=c.Hc,w0=Math.sign(H[6]*cx+H[7]*cy+H[8]);
+  const roi=new Uint8Array(c.W*c.H);let n=0;
+  for(let y=0;y<c.H;y++)for(let x=0;x<c.W;x++){
+    const w=H[6]*x+H[7]*y+H[8];if(Math.sign(w)!==w0)continue;
+    const[a,b]=apH(H,x,y);if(Math.hypot(a,b)<=S.roiR){roi[y*c.W+x]=1;n++}}
+  c.roi=roi;c.roiN=n;
+}
+function grab(c){
+  c.ctx.drawImage(c.video,0,0,c.W,c.H);
+  const d=c.ctx.getImageData(0,0,c.W,c.H).data,g=new Uint8Array(c.W*c.H);
+  for(let i=0,j=0;i<g.length;i++,j+=4)g[i]=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8;
+  return g;
+}
+function diffCount(a,b,roi,T){let n=0;for(let i=0;i<a.length;i++)if(roi[i]&&Math.abs(a[i]-b[i])>T)n++;return n}
+function drawOverlay(c){
+  const o=c.ov;o.width=c.W;o.height=c.H;const x=o.getContext('2d');x.clearRect(0,0,c.W,c.H);
+  if(S.debug&&c.mask){const im=x.createImageData(c.W,c.H);
+    for(let i=0;i<c.mask.length;i++)if(c.mask[i]){const j=i*4;im.data[j]=255;im.data[j+1]=40;im.data[j+2]=140;im.data[j+3]=190}
+    x.putImageData(im,0,0)}
+  if(c.Hi)drawWire(x,c.Hi,'rgba(255,210,63,.55)',1);
+  if(c.tip){x.strokeStyle='#ffd23f';x.lineWidth=2;x.beginPath();x.arc(c.tip[0],c.tip[1],7,0,7);x.stroke()}
+}
+
+/* ---------- wykrywanie rzutki ---------- */
+function findDart(c){
+  const{W,H,roi}=c,cur=c.prev,ref=c.ref,T=S.diffT,N=W*H;
+  const m=new Uint8Array(N);let cnt=0;
+  for(let i=0;i<N;i++)if(roi[i]&&Math.abs(cur[i]-ref[i])>T){m[i]=1;cnt++}
+  c.mask=m;c.tip=null;c.lastArea=cnt;
+  if(cnt<S.minArea)return null;
+  const dl=new Uint8Array(N);
+  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;
+    if(m[i]){dl[i-W-1]=dl[i-W]=dl[i-W+1]=dl[i-1]=dl[i]=dl[i+1]=dl[i+W-1]=dl[i+W]=dl[i+W+1]=1}}
+  const lab=new Int32Array(N),st=new Int32Array(N);let L=0,best=0,bestN=0;
+  for(let i=0;i<N;i++){
+    if(!dl[i]||lab[i])continue;L++;let sp=0,k=0;st[sp++]=i;lab[i]=L;
+    while(sp){const j=st[--sp];if(m[j])k++;const x=j%W,y=(j-x)/W;
+      if(x>0&&dl[j-1]&&!lab[j-1]){lab[j-1]=L;st[sp++]=j-1}
+      if(x<W-1&&dl[j+1]&&!lab[j+1]){lab[j+1]=L;st[sp++]=j+1}
+      if(y>0&&dl[j-W]&&!lab[j-W]){lab[j-W]=L;st[sp++]=j-W}
+      if(y<H-1&&dl[j+W]&&!lab[j+W]){lab[j+W]=L;st[sp++]=j+W}}
+    if(k>bestN){bestN=k;best=L}}
+  c.lastArea=bestN;
+  if(bestN<S.minArea)return null;
+  if(bestN>S.maxArea)return{big:true};
+  const xs=[],ys=[];
+  for(let i=0;i<N;i++)if(m[i]&&lab[i]===best){xs.push(i%W);ys.push((i/W)|0)}
+  const n=xs.length;let mx=0,my=0;
+  for(let i=0;i<n;i++){mx+=xs[i];my+=ys[i]}mx/=n;my/=n;
+  let a=0,b=0,cc=0;
+  for(let i=0;i<n;i++){const dx=xs[i]-mx,dy=ys[i]-my;a+=dx*dx;b+=dy*dy;cc+=dx*dy}
+  a/=n;b/=n;cc/=n;
+  const th=0.5*Math.atan2(2*cc,a-b),vx=Math.cos(th),vy=Math.sin(th);
+  const tr=a+b,dt=Math.sqrt(Math.max(0,((a-b)**2)/4+cc*cc)),l1=tr/2+dt,l2=Math.max(tr/2-dt,0.25);
+  const t=new Float32Array(n);let t0=1e9,t1=-1e9;
+  for(let i=0;i<n;i++){const v=(xs[i]-mx)*vx+(ys[i]-my)*vy;t[i]=v;if(v<t0)t0=v;if(v>t1)t1=v}
+  const len=t1-t0;if(len<6)return null;
+  let cA=0,cB=0;
+  for(let i=0;i<n;i++){if(t[i]<t0+len*.25)cA++;else if(t[i]>t1-len*.25)cB++}
+  const tipMin=cA<cB,w=Math.max(2,len*.04);let sx=0,sy=0,k=0;
+  for(let i=0;i<n;i++){if(tipMin?t[i]<=t0+w:t[i]>=t1-w){sx+=xs[i];sy+=ys[i];k++}}
+  const px=sx/k,py=sy/k;c.tip=[px,py];
+  const[X,Y]=apH(c.Hc,px,py);
+  return{x:X,y:Y,q:Math.sqrt(l1/l2)*Math.log(n)};
+}
+function fuse(R){
+  if(!R.length)return null;if(R.length===1)return R[0];
+  const[a,b]=R;
+  if(Math.hypot(a.x-b.x,a.y-b.y)<15){const s=a.q+b.q;return{x:(a.x*a.q+b.x*b.q)/s,y:(a.y*a.q+b.y*b.q)/s}}
+  return a.q>=b.q?a:b;
+}
+
+const det={on:true,ep:false,last:0,epMax:0};
+const STX={nocam:['Brak kamer',''],nocal:['Skalibruj kamery',''],off:['Detekcja wstrzymana',''],ready:['Czekam na rzut','ready'],move:['Ruch…','move'],takeout:['Wyjmij rzutki','takeout'],over:['Koniec gry','']};
+let stK='';
+function setStatus(k){if(k===stK)return;stK=k;const e=$('#pill');e.textContent=STX[k][0];e.className='pill '+STX[k][1]}
+const activeCams=()=>cams.filter(c=>c&&c.Hc&&c.video.readyState>=2);
+
+function tick(){
+  const A=activeCams();
+  if(!A.length){setStatus(cams.some(Boolean)?'nocal':'nocam');return}
+  if(!det.on){setStatus('off');return}
+  let moving=false,mx=0;
+  for(const c of A){
+    const g=grab(c);
+    if(!c.ref){c.ref=g;c.prev=g;continue}
+    const n=diffCount(g,c.prev,c.roi,S.diffT);c.motion=n;c.prev=g;
+    if(n>Math.max(12,S.minArea*0.4))moving=true;
+    mx=Math.max(mx,n/c.roiN*100);
+  }
+  const now=performance.now();
+  if(moving){if(!det.ep){det.ep=true;det.epMax=0}det.last=now;det.epMax=Math.max(det.epMax,mx);setStatus('move')}
+  else if(det.ep&&now-det.last>S.settle){det.ep=false;evaluate(A,det.epMax)}
+  else if(!det.ep)setStatus(G&&G.over?'over':G&&G.waiting?'takeout':'ready');
+}
+function evaluate(A,epMax){
+  const resetRefs=()=>A.forEach(c=>{c.ref=c.prev});
+  if(epMax>=S.handPct){
+    resetRefs();A.forEach(c=>{c.tip=null;c.mask=null;drawOverlay(c)});
+    if(G&&!G.over&&G.turn.length){toast('Rzutki wyjęte, kolej następnego gracza');Game.next()}
+    return}
+  if(!G||G.over||G.waiting){resetRefs();return}
+  const R=[];let big=false;
+  for(const c of A){const r=findDart(c);drawOverlay(c);if(!r)continue;if(r.big){big=true;continue}R.push(r)}
+  resetRefs();
+  if(big&&!R.length){toast('Duża zmiana obrazu, tło zresetowane');return}
+  const f=fuse(R);if(!f)return;
+  const d=scoreAt(f.x,f.y);d.x=f.x;d.y=f.y;Game.add(d);
+}
+function loop(){try{tick()}catch(e){console.error(e)}setTimeout(loop,90)}
+
+/* ---------- tryby gry ---------- */
+const MODES={
+  x01:{name:'X01',desc:'301 / 501 / 701',
+    opts:[{k:'start',l:'Start',v:[301,501,701],d:501},
+      {k:'out',l:'Zakończenie',v:['double','single','master'],lbl:{double:'Double out',single:'Single out',master:'Master out'},d:'double'},
+      {k:'inn',l:'Rozpoczęcie',v:['single','double'],lbl:{single:'Straight in',double:'Double in'},d:'single'}],
+    init:(o,n)=>({sc:Array(n).fill(o.start),inn:Array(n).fill(o.inn!=='double'),pts:Array(n).fill(0),dc:Array(n).fill(0),ts:0,ti:true}),
+    start(s,p){s.ts=s.sc[p];s.ti=s.inn[p]},
+    dart(s,p,d,o){
+      if(!s.inn[p]){if(d.m===2)s.inn[p]=true;else return{}}
+      const r=s.sc[p]-d.v;
+      const bust=r<0||(r===1&&o.out!=='single')||(r===0&&o.out==='double'&&d.m!==2)||(r===0&&o.out==='master'&&d.m<2);
+      if(bust){s.sc[p]=s.ts;s.inn[p]=s.ti;return{bust:true,end:true}}
+      s.sc[p]=r;return r===0?{win:true,end:true}:{}},
+    end(s,p,dd){s.dc[p]+=dd.length;s.pts[p]+=s.ts-s.sc[p]},
+    big:(s,i)=>s.sc[i],
+    sub:(s,i)=>'Średnia '+(s.dc[i]?(s.pts[i]/s.dc[i]*3).toFixed(1):'–'),
+    say:true},
+  cricket:{name:'Cricket',desc:'15–20 i Bull',T:[20,19,18,17,16,15,25],
+    opts:[{k:'cut',l:'Wariant',v:[false,true],lbl:{false:'Standard',true:'Cut-throat'},d:false},
+      {k:'rl',l:'Limit rund',v:[0,15,20],lbl:{0:'Bez limitu',15:'15 rund',20:'20 rund'},d:20}],
+    init:(o,n)=>({mk:Array.from({length:n},()=>({20:0,19:0,18:0,17:0,16:0,15:0,25:0})),pts:Array(n).fill(0)}),
+    dart(s,p,d,o){
+      if(!this.T.includes(d.n))return{};
+      const n=s.mk.length;
+      for(let h=0;h<d.m;h++){
+        if(s.mk[p][d.n]<3){s.mk[p][d.n]++;continue}
+        const open=[...Array(n).keys()].filter(q=>q!==p&&s.mk[q][d.n]<3);if(!open.length)continue;
+        if(o.cut)open.forEach(q=>s.pts[q]+=d.n);else s.pts[p]+=d.n}
+      if(this.T.every(t=>s.mk[p][t]>=3)){
+        const ot=s.pts.filter((_,q)=>q!==p);
+        if(o.cut?ot.every(v=>s.pts[p]<=v):ot.every(v=>s.pts[p]>=v))return{win:true,end:true}}
+      return{}},
+    big:(s,i)=>s.pts[i],
+    rounds:o=>o.rl,
+    winner(s,o){let b=0;s.pts.forEach((v,i)=>{if(o.cut?v<s.pts[b]:v>s.pts[b])b=i});return b}},
+  atc:{name:'Around the Clock',desc:'1 → 20 → Bull',
+    opts:[{k:'mul',l:'Mnożnik przesuwa dalej',v:[false,true],lbl:{false:'Nie',true:'Tak (D = +2, T = +3)'},d:false}],
+    init:(o,n)=>({t:Array(n).fill(1),dc:Array(n).fill(0)}),
+    dart(s,p,d,o){const t=s.t[p];if(d.n!==t||!d.v)return{};
+      if(t===25){s.t[p]=26;return{win:true,end:true}}
+      let nt=t+(o.mul?d.m:1);if(nt>20)nt=25;s.t[p]=nt;return{}},
+    end(s,p,dd){s.dc[p]+=dd.length},
+    big:(s,i)=>s.t[i]>25?'✓':s.t[i]===25?'Bull':s.t[i],
+    sub:(s,i)=>'Rzutów: '+s.dc[i],
+    target:(s,p)=>s.t[p]===25?'Bull':s.t[p]},
+  bob:{name:"Bob's 27",desc:'Trening podwójnych',opts:[],
+    init:(o,n)=>({sc:Array(n).fill(27),hit:0,out:Array(n).fill(false)}),
+    start(s){s.hit=0},
+    dart(s,p,d,o,g){const t=g.round<=20?g.round:25;if(d.m===2&&d.n===t){s.sc[p]+=t*2;s.hit++}return{}},
+    end(s,p,dd,g){const t=g.round<=20?g.round:25;if(!s.hit)s.sc[p]-=t*2;if(s.sc[p]<=0)s.out[p]=true},
+    isOut:(s,p)=>s.out[p],
+    big:(s,i)=>s.sc[i],
+    sub:(s,i)=>s.out[i]?'Odpada':'',
+    rounds:()=>21,
+    target:(s,p,g)=>'D'+(g.round<=20?g.round:'-Bull')},
+  sh:{name:'Shanghai',desc:'Runda = cel',
+    opts:[{k:'r',l:'Rundy',v:[7,20],lbl:{7:'1–7',20:'1–20'},d:7}],
+    init:(o,n)=>({sc:Array(n).fill(0),hm:[]}),
+    start(s){s.hm=[]},
+    dart(s,p,d,o,g){if(d.n!==g.round)return{};s.sc[p]+=d.v;
+      if(!s.hm.includes(d.m))s.hm.push(d.m);
+      return s.hm.length===3?{win:true,end:true,msg:'Shanghai!'}:{}},
+    big:(s,i)=>s.sc[i],
+    rounds:o=>o.r,
+    target:(s,p,g)=>g.round,say:true},
+  free:{name:'Trening',desc:'Wolne punkty',
+    opts:[{k:'rl',l:'Rundy',v:[0,10,20],lbl:{0:'Bez limitu',10:'10',20:'20'},d:10}],
+    init:(o,n)=>({sc:Array(n).fill(0),dc:Array(n).fill(0)}),
+    dart(s,p,d){s.sc[p]+=d.v;return{}},
+    end(s,p,dd){s.dc[p]+=dd.length},
+    big:(s,i)=>s.sc[i],
+    sub:(s,i)=>'Średnia '+(s.dc[i]?(s.sc[i]/s.dc[i]*3).toFixed(1):'–'),
+    rounds:o=>o.rl,say:true}
+};
+
+/* ---------- silnik gry ---------- */
+let G=null;
+function bestIdx(){let b=0;G.pl.forEach((_,i)=>{const v=+G.M.big(G.st,i)||0;if(v>(+G.M.big(G.st,b)||0))b=i});return b}
+const Game={
+  create(mode,o,names){
+    const M=MODES[mode];
+    G={mode,M,o,pl:names,st:M.init(o,names.length),cur:0,round:1,turn:[],res:{},hist:[],waiting:false,over:false,win:null};
+    M.start&&M.start(G.st,0,G);G.ts=clone(G.st);
+    cams.forEach(c=>{if(c)c.ref=null});
+    render();say('Gra: '+M.name+'. Zaczyna '+names[0]);
+  },
+  replay(){
+    G.st=clone(G.ts);G.res={};
+    for(let i=0;i<G.turn.length;i++){
+      const r=G.M.dart(G.st,G.cur,G.turn[i],G.o,G)||{};G.res=r;
+      if(r.end){G.turn.length=i+1;break}}
+    G.waiting=!!G.res.end||G.turn.length>=3;
+    G.over=!!G.res.win;G.win=G.over?G.cur:null;
+  },
+  add(d){
+    if(!G||G.over)return;
+    if(G.waiting){toast('Tura zakończona. Wyjmij rzutki albo naciśnij „Następny gracz”.');return}
+    G.turn.push(d);beep(!d.v);this.replay();
+    if(S.voiceDart)say(spoken(d));
+    if(G.over){G.M.end&&G.M.end(G.st,G.cur,G.turn,G);say((G.res.msg||'Koniec!')+' Wygrywa '+G.pl[G.cur])}
+    else if(G.waiting){if(G.res.bust)say('Za dużo!');else if(G.M.say)say(G.turn.reduce((a,b)=>a+b.v,0))}
+    render();
+  },
+  edit(i,d){if(!G)return;G.turn[i]=d;this.replay();render()},
+  undo(){
+    if(!G)return;
+    if(G.turn.length)G.turn.pop();
+    else if(G.hist.length){const h=G.hist.pop();G.ts=h.ts;G.turn=h.turn;G.cur=h.cur;G.round=h.round;G.turn.pop()}
+    else return;
+    this.replay();render();
+  },
+  rewriteDart(p,ago,di,d){
+    const H=G.hist.length,list=[];
+    if(G.cur===p&&G.turn.length)list.push(H);
+    for(let i=H-1;i>=0;i--)if(G.hist[i].cur===p)list.push(i);
+    const hi=list[ago];if(hi==null)return'Nie znalazłem tej tury.';
+    const turns=G.hist.slice(hi).map(h=>h.turn.slice());turns.push(G.turn.slice());
+    if(di>turns[0].length||di>2)return'Nie ma takiej rzutki.';
+    turns[0][di]=d;
+    const h=hi<H?G.hist[hi]:{ts:G.ts,cur:G.cur,round:G.round};
+    G.hist=G.hist.slice(0,hi);G.ts=h.ts;G.cur=h.cur;G.round=h.round;G.over=false;G.win=null;
+    const q=quiet;quiet=true;
+    for(let k=0;k<turns.length;k++){
+      G.turn=turns[k];this.replay();
+      if(k<turns.length-1){if(G.over)break;this.next();if(G.over)break}}
+    quiet=q;render();return'';
+  },
+  next(){
+    if(!G||G.over)return;
+    G.hist.push({ts:G.ts,turn:G.turn.slice(),cur:G.cur,round:G.round});
+    G.M.end&&G.M.end(G.st,G.cur,G.turn,G);
+    const n=G.pl.length;let guard=0;
+    do{G.cur=(G.cur+1)%n;if(G.cur===0)G.round++;guard++}
+    while(G.M.isOut&&G.M.isOut(G.st,G.cur)&&guard<=n);
+    G.turn=[];G.res={};G.waiting=false;
+    const RL=G.M.rounds?G.M.rounds(G.o):0;
+    const allOut=G.M.isOut&&G.pl.every((_,i)=>G.M.isOut(G.st,i));
+    if((RL&&G.round>RL)||allOut){
+      G.ts=clone(G.st);G.over=true;G.win=G.M.winner?G.M.winner(G.st,G.o):bestIdx();
+      say('Koniec gry! Wygrywa '+G.pl[G.win]);render();return}
+    G.M.start&&G.M.start(G.st,G.cur,G);G.ts=clone(G.st);
+    say(G.pl[G.cur]+(G.mode==='x01'?', '+G.st.sc[G.cur]:''));
+    render();
+  }
+};
+
+/* ---------- podpowiedź zakończenia (X01) ---------- */
+const SINGLES=[...Array(20)].map((_,i)=>mk(i+1,1));
+const TRIPLES=[...Array(20)].map((_,i)=>mk(20-i,3));
+const DOUBLES=[...Array(20)].map((_,i)=>mk(20-i,2));
+const FIRST=[...TRIPLES,mk(25,2),mk(25,1),...SINGLES.slice().reverse(),...DOUBLES];
+const VAL=new Map();
+[...SINGLES,mk(25,1),...TRIPLES,mk(25,2),...DOUBLES].forEach(d=>{if(!VAL.has(d.v))VAL.set(d.v,d)});
+const FIN_D=[20,16,18,12,10,8,19,17,15,14,13,11,9,7,6,5,4,3,2,1].map(n=>mk(n,2)).concat([mk(25,2)]);
+const coCache={};
+function checkout(rem,left,out){
+  if(rem>170||rem<2||left<1)return null;
+  const key=rem+'|'+left+'|'+out;if(key in coCache)return coCache[key];
+  const fin=out==='master'?FIN_D.concat(TRIPLES):out==='double'?FIN_D:FIRST;
+  let res=null;
+  for(let k=1;k<=left&&!res;k++){
+    if(k===1){const f=fin.find(d=>d.v===rem);if(f)res=[f]}
+    else if(k===2){for(const f of fin){const a=VAL.get(rem-f.v);if(a){res=[a,f];break}}}
+    else{outer:for(const f of fin)for(const a of FIRST){const b=VAL.get(rem-f.v-a.v);if(b){res=[a,b,f];break outer}}}
+  }
+  return coCache[key]=res;
+}
+
+/* ---------- tarcza SVG ---------- */
+function boardSVG(){
+  const P=(r,a)=>[r*Math.sin(a*Math.PI/180),-r*Math.cos(a*Math.PI/180)];
+  const wedge=(r1,r2,a1,a2,f)=>{const[x1,y1]=P(r2,a1),[x2,y2]=P(r2,a2),[x3,y3]=P(r1,a2),[x4,y4]=P(r1,a1);
+    return`<path d="M${x1} ${y1}A${r2} ${r2} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${r1} ${r1} 0 0 0 ${x4} ${y4}Z" fill="${f}"/>`};
+  let s='<circle r="198" fill="#111"/>';
+  ORD.forEach((n,i)=>{const a1=i*18-9,a2=i*18+9,dk=i%2===0,sc=dk?'#1a1a1a':'#efe3c4',rc=dk?'#d7263d':'#1f9d55';
+    s+=wedge(RAD.di,RAD.do,a1,a2,rc)+wedge(RAD.to,RAD.di,a1,a2,sc)+wedge(RAD.ti,RAD.to,a1,a2,rc)+wedge(RAD.ob,RAD.ti,a1,a2,sc);
+    const[x,y]=P(184,i*18);
+    s+=`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" fill="#f3efe4" font-size="17" font-family="Barlow Condensed,sans-serif" font-weight="700">${n}</text>`});
+  return s+`<circle r="${RAD.ob}" fill="#1f9d55"/><circle r="${RAD.ib}" fill="#d7263d"/><g id="dl"></g>`;
+}
+function posOf(d){
+  if(d.x!=null)return Math.hypot(d.x,d.y)<196?[d.x,d.y]:null;
+  if(!d.v)return null;
+  if(d.n===25)return d.m===2?[0,0]:[0,-11];
+  const a=ORD.indexOf(d.n)*18*Math.PI/180,r=d.m===3?103:d.m===2?166:135;
+  return[r*Math.sin(a),-r*Math.cos(a)];
+}
+
+/* ---------- widok ---------- */
+function optSummary(){
+  if(!G)return'';
+  return G.M.opts.map(o=>{const v=G.o[o.k];return o.lbl&&o.lbl[v]!=null?o.lbl[v]:v}).join(' · ');
+}
+function render(){
+  if(!G){$('#players').innerHTML='';$('#mode').textContent='';$('#cName').textContent='Brak gry';$('#cBig').textContent='–';
+    $('#cTgt').textContent='Kliknij „Nowa gra”';$('#slots').innerHTML='';$('#co').textContent='';$('#msg').textContent='';return}
+  const M=G.M,s=G.st;
+  $('#mode').textContent=M.name+(optSummary()?' · '+optSummary():'');
+  if(G.mode==='cricket'){
+    const sym=['','/','✕','⊗'];
+    $('#players').innerHTML=`<table class="ck"><thead><tr><th></th>${G.pl.map((n,i)=>`<th class="${i===G.cur&&!G.over?'cur':''}">${esc(n)}</th>`).join('')}</tr></thead><tbody>${
+      M.T.map(t=>`<tr><th>${t===25?'Bull':t}</th>${G.pl.map((_,i)=>`<td class="${s.mk[i][t]>=3?'cl':''}">${sym[Math.min(3,s.mk[i][t])]}</td>`).join('')}</tr>`).join('')
+    }<tr class="pt"><th>Pkt</th>${G.pl.map((_,i)=>`<td>${s.pts[i]}</td>`).join('')}</tr></tbody></table>`;
+  }else{
+    $('#players').innerHTML=G.pl.map((n,i)=>`<div class="pc${i===G.cur&&!G.over?' cur':''}${G.win===i?' win':''}"><div style="flex:1"><div class="nm">${esc(n)}</div><div class="sb">${esc(M.sub?M.sub(s,i):'')}</div></div><div class="bg">${esc(M.big(s,i))}</div></div>`).join('');
+  }
+  $('#cName').textContent=G.over?'Wygrywa: '+G.pl[G.win]:G.pl[G.cur];
+  $('#cBig').textContent=M.big(s,G.over?G.win:G.cur);
+  $('#cTgt').textContent=G.over?'Koniec gry':[M.target?'Cel: '+M.target(s,G.cur,G):'','Runda '+G.round].filter(Boolean).join(' · ');
+  const tot=G.turn.reduce((a,b)=>a+b.v,0);
+  $('#slots').innerHTML=[0,1,2].map(i=>`<button class="slot" data-i="${i}" title="Kliknij, żeby poprawić">${G.turn[i]?esc(G.turn[i].l):'·'}</button>`).join('')+`<div class="slot tot">${tot}</div>`;
+  let co='';
+  if(G.mode==='x01'&&!G.over&&s.inn[G.cur]){const c=checkout(s.sc[G.cur],G.waiting?0:3-G.turn.length,G.o.out);if(c)co='Zakończ: '+c.map(d=>d.l).join('  ')}
+  $('#co').textContent=co;
+  $('#msg').textContent=G.res.bust?'ZA DUŻO!':G.over?(G.res.msg||'KONIEC'):'';
+  $('#dl').innerHTML=G.turn.map((d,i)=>{const p=posOf(d);if(!p)return'';
+    return`<g transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><circle r="9" fill="#ffd23f" stroke="#111" stroke-width="2"/><text text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="700" fill="#111">${i+1}</text></g>`}).join('');
+}
+
+/* ---------- klawiatura ręczna ---------- */
+const kp={m:1,edit:-1};
+function kpUpdate(){
+  document.querySelectorAll('#kp .m').forEach(b=>b.classList.toggle('sel',+b.dataset.m===kp.m));
+  $('#kpT').textContent=kp.edit>=0?'Poprawiasz rzutkę nr '+(kp.edit+1):'Wpisz rzut ręcznie';
+}
+function kpOpen(edit){kp.edit=edit;kp.m=1;kpUpdate();$('#kp').classList.add('on')}
+$('#kpg').innerHTML=[...Array(20)].map((_,i)=>`<button data-n="${i+1}">${i+1}</button>`).join('')+'<button data-n="25">25</button><button data-n="0">Pudło</button>';
+$('#kp').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='kpX'){$('#kp').classList.remove('on');return}
+  if(b.dataset.m){kp.m=+b.dataset.m;kpUpdate();return}
+  if(b.dataset.n!=null){
+    if(!G){toast('Najpierw rozpocznij grę');return}
+    const n=+b.dataset.n,d=n?mk(n,kp.m):mk(0,0);
+    if(kp.edit>=0&&kp.edit<G.turn.length)Game.edit(kp.edit,d);else Game.add(d);
+    kp.m=1;kp.edit=-1;kpUpdate();
+  }
+});
+$('#slots').addEventListener('click',e=>{
+  const b=e.target.closest('.slot[data-i]');if(!b||!G)return;
+  const i=+b.dataset.i;kpOpen(i<G.turn.length?i:-1);
+});
+
+/* ---------- nowa gra ---------- */
+const ng={mode:store.mode&&MODES[store.mode]?store.mode:'x01',names:store.names||['Gracz 1','Gracz 2']};
+function renderNew(){
+  $('#modes').innerHTML=Object.entries(MODES).map(([k,M])=>`<button data-m="${k}" class="${k===ng.mode?'sel':''}"><b>${esc(M.name)}</b><small>${esc(M.desc)}</small></button>`).join('');
+  const M=MODES[ng.mode],so=(store.opts||{})[ng.mode]||{};
+  $('#opts').innerHTML=M.opts.map(o=>{const cur=o.k in so?so[o.k]:o.d;
+    return`<label class="f">${o.l}<select data-k="${o.k}">${o.v.map((v,i)=>`<option value="${i}"${v===cur?' selected':''}>${esc(o.lbl?o.lbl[v]:v)}</option>`).join('')}</select></label>`}).join('')||'<p class="mut">Ten tryb nie ma opcji.</p>';
+  $('#names').innerHTML=ng.names.map((n,i)=>`<div class="nr"><input type="text" value="${esc(n)}" data-i="${i}" aria-label="Gracz ${i+1}"><button data-del="${i}" aria-label="Usuń gracza">Usuń</button></div>`).join('');
+}
+function openNew(){renderNew();show('#mNew')}
+$('#modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ng.mode=b.dataset.m;renderNew()});
+$('#names').addEventListener('input',e=>{if(e.target.dataset.i!=null)ng.names[+e.target.dataset.i]=e.target.value});
+$('#names').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;if(ng.names.length>1){ng.names.splice(+b.dataset.del,1);renderNew()}});
+$('#addP').onclick=()=>{if(ng.names.length<8){ng.names.push('Gracz '+(ng.names.length+1));renderNew()}};
+$('#startG').onclick=()=>{
+  const M=MODES[ng.mode],o={};
+  M.opts.forEach(op=>{const sel=document.querySelector(`#opts select[data-k="${op.k}"]`);o[op.k]=op.v[+sel.value]});
+  const names=ng.names.map((n,i)=>n.trim()||'Gracz '+(i+1));
+  store.mode=ng.mode;store.opts=store.opts||{};store.opts[ng.mode]=o;store.names=names;save();
+  hide('#mNew');Game.create(ng.mode,o,names);
+};
+
+/* ---------- okno kamer ---------- */
+async function openCams(){
+  show('#mCams');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('#camMsg').textContent='Ta przeglądarka nie daje dostępu do kamer. Otwórz plik w Google Chrome.';return}
+  $('#camMsg').textContent='Szukam kamer…';
+  camDevs=await listDevices();
+  $('#camMsg').textContent=camDevs.length?'Znaleziono kamer: '+camDevs.length+'. Wybierz dwie różne.':'Nie znaleziono kamer. Sprawdź kable USB.';
+  [0,1].forEach(s=>{const cur=cams[s]&&cams[s].deviceId;
+    $('#sel'+s).innerHTML='<option value="">Wyłączona</option><option value="__env"'+(cur==='__env'?' selected':'')+'>Tylna kamera telefonu (główna)</option>'+camDevs.map((d,i)=>`<option value="${esc(d.deviceId)}"${d.deviceId===cur?' selected':''}>${esc(d.label||'Kamera '+(i+1))}</option>`).join('')});
+}
+$('#camGo').onclick=async()=>{
+  const ids=[$('#sel0').value,$('#sel1').value];
+  if(ids[0]&&ids[0]===ids[1]){toast('Wybierz dwie różne kamery');return}
+  store.cams=[];
+  for(const s of [0,1]){
+    const id=ids[s],d=id==='__env'?{label:'Tylna kamera telefonu'}:camDevs.find(x=>x.deviceId===id);
+    try{if(id){if(!cams[s]||cams[s].deviceId!==id)await startCam(s,id,d?d.label:'')}else stopCam(s)}
+    catch(e){toast('Kamera '+(s+1)+': '+e.message)}
+    store.cams[s]=id?{id,label:d?d.label:''}:null;
+  }
+  save();hide('#mCams');
+};
+$('#cal0').onclick=()=>{hide('#mCams');openCal(0)};
+$('#cal1').onclick=()=>{hide('#mCams');openCal(1)};
+document.querySelectorAll('.cam').forEach(b=>b.addEventListener('click',()=>openCal(+b.dataset.slot)));
+
+/* ---------- kalibracja ---------- */
+let cal=null;
+const cv=$('#calCv');
+function openCal(slot){
+  const c=cams[slot];if(!c){toast('Najpierw uruchom kamerę '+(slot+1)+' (przycisk „Kamery”)');return}
+  const k=store.cal[slot];
+  cal={c,slot,pts:k&&k.pts?k.pts.map(p=>p.slice()):[],sel:-1,drag:false,test:null};
+  $('#calN').textContent=slot+1;snap();show('#mCal');cv.focus();
+}
+function snap(){
+  const v=cal.c.video;cv.width=v.videoWidth;cv.height=v.videoHeight;
+  cal.img=document.createElement('canvas');cal.img.width=cv.width;cal.img.height=cv.height;
+  cal.img.getContext('2d').drawImage(v,0,0);calDraw();
+}
+function calDraw(){
+  const x=cv.getContext('2d'),W=cv.width,H=cv.height;
+  x.drawImage(cal.img,0,0);
+  const px=cal.pts.map(([a,b])=>[a*W,b*H]);
+  if(px.length===4){const Hi=solveH(CALPTS,px);if(Hi)drawWire(x,Hi,'rgba(255,210,63,.85)',Math.max(1,W/640))}
+  px.forEach(([a,b],i)=>{x.fillStyle=i===cal.sel?'#ffd23f':'#e0313f';x.beginPath();x.arc(a,b,Math.max(4,W/150),0,7);x.fill();
+    x.fillStyle='#fff';x.font=`bold ${Math.round(W/45)}px sans-serif`;x.fillText(['20','6','3','11'][i],a+W/90,b-W/90)});
+  if(cal.test){const a=cal.test.u*W,b=cal.test.v*H;x.strokeStyle='#4dd6ff';x.lineWidth=Math.max(2,W/400);x.beginPath();x.arc(a,b,W/90,0,7);x.stroke()}
+  if(cal.drag&&cal.sel>=0){
+    const[a,b]=px[cal.sel],z=4,s=Math.round(W/6);
+    x.save();x.fillStyle='#000';x.fillRect(6,6,s+8,s+8);x.imageSmoothingEnabled=false;
+    x.drawImage(cal.img,a-s/(2*z),b-s/(2*z),s/z,s/z,10,10,s,s);
+    x.strokeStyle='#ffd23f';x.lineWidth=1;x.beginPath();x.moveTo(10+s/2,10);x.lineTo(10+s/2,10+s);x.moveTo(10,10+s/2);x.lineTo(10+s,10+s/2);x.stroke();x.restore()}
+  $('#calHint').textContent=cal.pts.length<4
+    ?`Kliknij punkt ${cal.pts.length+1} z 4: zewnętrzna krawędź pola podwójnego, ${CALNAMES[cal.pts.length]}.`
+    :'Przeciągnij punkty, aż żółta siatka pokryje tarczę. Strzałki przesuwają wybrany punkt o 1 piksel. Kliknięcie w tarczę pokazuje wynik testowy.'+(cal.test?' Test: '+cal.test.l:'');
+}
+const cpos=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
+cv.addEventListener('pointerdown',e=>{
+  if(!cal)return;const[u,v]=cpos(e),r=cv.getBoundingClientRect();let hit=-1;
+  cal.pts.forEach(([a,b],i)=>{if(Math.hypot((a-u)*r.width,(b-v)*r.height)<18)hit=i});
+  if(hit>=0){cal.sel=hit;cal.drag=true;cv.setPointerCapture(e.pointerId)}
+  else if(cal.pts.length<4){cal.pts.push([u,v]);cal.sel=cal.pts.length-1;cal.drag=true;cv.setPointerCapture(e.pointerId)}
+  else{const W=cv.width,H=cv.height,Hc=solveH(cal.pts.map(([a,b])=>[a*W,b*H]),CALPTS);
+    if(Hc){const[X,Y]=apH(Hc,u*W,v*H);cal.test=Object.assign({u,v},scoreAt(X,Y))}}
+  calDraw();
+});
+cv.addEventListener('pointermove',e=>{if(!cal||!cal.drag)return;cal.pts[cal.sel]=cpos(e);calDraw()});
+cv.addEventListener('pointerup',()=>{if(cal){cal.drag=false;calDraw()}});
+cv.addEventListener('keydown',e=>{
+  if(!cal||cal.sel<0)return;const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d)return;
+  e.preventDefault();const p=cal.pts[cal.sel];p[0]+=d[0]/cv.width;p[1]+=d[1]/cv.height;calDraw();
+});
+$('#calSnap').onclick=snap;
+$('#calClr').onclick=()=>{cal.pts=[];cal.sel=-1;cal.test=null;calDraw()};
+$('#calSave').onclick=()=>{
+  if(cal.pts.length<4){toast('Zaznacz wszystkie 4 punkty');return}
+  store.cal[cal.slot]={pts:cal.pts,label:cal.c.label};save();
+  applyCal(cal.c);drawOverlay(cal.c);hide('#mCal');toast('Kalibracja kamery '+(cal.slot+1)+' zapisana');cal=null;
+};
+
+/* ---------- ustawienia ---------- */
+const SL=[['diffT','Próg różnicy jasności',8,80,1,''],['minArea','Min. wielkość rzutki',10,500,5,' px'],['maxArea','Maks. wielkość rzutki',1000,40000,500,' px'],
+  ['handPct','Próg ręki (wyjmowanie)',0.5,20,0.5,' %'],['settle','Czas uspokojenia obrazu',150,1500,50,' ms'],['roiR','Obszar wokół tarczy',180,400,10,' mm']];
+function renderSet(){
+  $('#sl').innerHTML=SL.map(([k,l,a,b,st,u])=>`<label class="f">${l}: <b id="v_${k}">${S[k]}${u}</b><input type="range" min="${a}" max="${b}" step="${st}" value="${S[k]}" data-k="${k}" data-u="${u}"></label>`).join('');
+  $('#tBeep').checked=S.beep;$('#tVoice').checked=S.voice;$('#tVoiceDart').checked=S.voiceDart;$('#tDebug').checked=S.debug;
+  $('#apiKey').value=S.apiKey;$('#model').value=S.model;$('#tWake').checked=S.wakeOnly;
+}
+const saveS=()=>{store.settings=Object.assign({},S);save()};
+$('#sl').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;S[k]=+e.target.value;$('#v_'+k).textContent=S[k]+e.target.dataset.u;saveS()});
+$('#sl').addEventListener('change',e=>{if(e.target.dataset.k==='roiR')cams.forEach(c=>{if(c){applyCal(c);drawOverlay(c)}})});
+$('#tBeep').onchange=e=>{S.beep=e.target.checked;saveS();if(S.beep)beep(false)};
+$('#tVoice').onchange=e=>{S.voice=e.target.checked;saveS()};
+$('#tVoiceDart').onchange=e=>{S.voiceDart=e.target.checked;saveS()};
+$('#tDebug').onchange=e=>{S.debug=e.target.checked;saveS();cams.forEach(c=>c&&drawOverlay(c))};
+$('#apiKey').onchange=e=>{S.apiKey=e.target.value.trim();saveS()};
+$('#model').onchange=e=>{S.model=e.target.value.trim()||DEF.model;saveS()};
+$('#tWake').onchange=e=>{S.wakeOnly=e.target.checked;saveS()};
+$('#setReset').onclick=()=>{const k=S.apiKey,m=S.model;Object.assign(S,DEF,{apiKey:k,model:m});saveS();renderSet();cams.forEach(c=>{if(c){applyCal(c);drawOverlay(c)}})};
+setInterval(()=>{if(!$('#mSet').classList.contains('on'))return;
+  const t=cams.map((c,i)=>c?`Kamera ${i+1}: ruch ${c.motion} px, ostatnia zmiana ${c.lastArea} px, obszar ${c.roiN} px`:'').filter(Boolean);
+  $('#live').textContent=t.length?t.join(' | '):'Brak aktywnych kamer.'},400);
+
+/* ---------- przyciski i skróty ---------- */
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('.mod').classList.remove('on')));
+$('#bNew').onclick=openNew;
+$('#bCams').onclick=openCams;
+$('#bSet').onclick=()=>{renderSet();show('#mSet')};
+$('#bUndo').onclick=()=>Game.undo();
+$('#bNext').onclick=()=>Game.next();
+$('#bKp').onclick=()=>$('#kp').classList.contains('on')?$('#kp').classList.remove('on'):kpOpen(-1);
+function toggleDet(){det.on=!det.on;det.ep=false;cams.forEach(c=>{if(c)c.ref=null});$('#bDet').textContent=det.on?'Wstrzymaj detekcję':'Wznów detekcję'}
+$('#bDet').onclick=toggleDet;
+function fs(){try{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}}
+$('#bFs').onclick=fs;
+document.addEventListener('keydown',e=>{
+  if(modalOpen()||e.target.tagName==='INPUT')return;
+  if(e.key==='Enter'){e.preventDefault();Game.next()}
+  else if(e.key==='Backspace'){e.preventDefault();Game.undo()}
+  else if(e.key==='k'||e.key==='K')$('#bKp').click();
+  else if(e.key==='f'||e.key==='F')fs();
+  else if(e.key==='p'||e.key==='P')toggleDet();
+});
+
+/* ---------- komendy głosowe ---------- */
+const norm=s=>s.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[.,!?]/g,' ').replace(/\s+/g,' ').trim();
+const NUMW=Object.entries({'dwadziescia piec':25,'dwudziestka':20,'dwadziescia':20,'dziewietnascie':19,'dziewietnastka':19,'osiemnascie':18,'osiemnastka':18,
+  'siedemnascie':17,'siedemnastka':17,'szesnascie':16,'szesnastka':16,'pietnascie':15,'pietnastka':15,'czternascie':14,'czternastka':14,
+  'trzynascie':13,'trzynastka':13,'dwanascie':12,'dwunastka':12,'jedenascie':11,'jedenastka':11,'dziesiec':10,'dziesiatka':10,
+  'dziewiec':9,'dziewiatka':9,'osiem':8,'osemka':8,'siedem':7,'siodemka':7,'szesc':6,'szostka':6,'piec':5,'piatka':5,
+  'cztery':4,'czworka':4,'trzy':3,'trojka':3,'dwa':2,'dwojka':2,'jeden':1,'jedynka':1}).sort((a,b)=>b[0].length-a[0].length);
+const CNTW=[[1,/\b(1|jeden|jednego)\b/],[2,/\b(2|dwa|dwoch|dwie)\b/],[3,/\b(3|trzy|trzech)\b/],[4,/\b(4|cztery|czterech)\b/],
+  [5,/\b(5|piec|pieciu)\b/],[6,/\b(6|szesc|szesciu)\b/],[7,/\b(7|siedem|siedmiu)\b/],[8,/\b(8|osiem|osmiu)\b/]];
+function parseDart(n){
+  if(/\b(pudlo|pudla|zero|miss|obok|poza)\b/.test(n))return mk(0,0);
+  let m=1;
+  if(/\b(potrojn\w*|tripl\w*|trypl\w*|t)\b/.test(n))m=3;
+  else if(/\b(podwojn\w*|doubl\w*|dabl\w*|d)\b/.test(n))m=2;
+  n=n.replace(/\b(potrojn\w*|tripl\w*|trypl\w*|podwojn\w*|doubl\w*|dabl\w*|pojedyncz\w*|singl\w*|t|d|s)\b/g,' ');
+  n=n.replace(/\b([tds])(\d{1,2})\b/g,(a,p,q)=>{if(p==='t')m=3;if(p==='d')m=2;return q});
+  if(/\b(25|dwadziescia piec|zielon\w*|pol bull\w*)\b/.test(n))return mk(25,1);
+  if(/\b(bull\w*|bul|byk\w*|50|piecdziesiat|srodek)\b/.test(n))return mk(25,2);
+  let v=null;const dm=n.match(/\b(\d{1,2})\b/);
+  if(dm)v=+dm[1];else for(const[k,val] of NUMW)if(new RegExp('\\b'+k+'\\b').test(n)){v=val;break}
+  if(v===25)return mk(25,1);
+  if(!v||v>20)return null;
+  return mk(v,m);
+}
+function modeFrom(n){
+  const s=n.match(/\b(301|501|701)\b/)||(/trzysta/.test(n)?[0,'301']:/piecset/.test(n)?[0,'501']:/siedemset/.test(n)?[0,'701']:null);
+  if(s)return{mode:'x01',start:+s[1]};
+  if(/krykiet|cricket|kriket|kryket/.test(n))return{mode:'cricket'};
+  if(/zegar|around|clock/.test(n))return{mode:'atc'};
+  if(/szanghaj|shanghai|sanghaj|szanghai/.test(n))return{mode:'sh'};
+  if(/\bbob/.test(n))return{mode:'bob'};
+  if(/trening/.test(n))return{mode:'free'};
+  if(/x01|iks/.test(n))return{mode:'x01'};
+  return null;
+}
+function countFrom(n){
+  const m=n.match(/(\S+)\s+gracz\w*/)||n.match(/gracz\w*\s+(\S+)/);if(!m)return 0;
+  for(const[k,re] of CNTW)if(re.test(m[1]))return k;return 0;
+}
+function setPlayers(k){
+  const base=store.names||ng.names;const names=[];
+  for(let i=0;i<k;i++)names.push(base[i]||'Gracz '+(i+1));
+  ng.names=names;store.names=names;save();
+}
+function startByVoice(md,n){
+  const M=MODES[md.mode],o={};
+  M.opts.forEach(op=>{o[op.k]=op.d});Object.assign(o,(store.opts||{})[md.mode]||{});
+  if(md.start)o.start=md.start;
+  const k=countFrom(n);if(k)setPlayers(k);
+  ng.mode=md.mode;store.mode=md.mode;store.opts=store.opts||{};store.opts[md.mode]=o;save();
+  document.querySelectorAll('.mod.on').forEach(m=>m.classList.remove('on'));
+  Game.create(md.mode,o,ng.names.map((x,i)=>x.trim()||'Gracz '+(i+1)));
+}
+function sayScores(){
+  if(!G){say('Brak gry');return}
+  if(G.over){say('Wygrał '+G.pl[G.win]);return}
+  say(G.pl.map((p,i)=>p+' '+G.M.big(G.st,i)).join(', '));
+}
+function execCmd(t){
+  const n=norm(t);
+  if(/\b(nowa gra|gra|graj|zagrajmy|gramy)\b/.test(n)){const md=modeFrom(n);if(md){startByVoice(md,n);return true}
+    if(/nowa gra/.test(n)){openNew();return true}}
+  if(/\bgracz/.test(n)){const k=countFrom(n);if(k){setPlayers(k);if($('#mNew').classList.contains('on'))renderNew();toast('Graczy: '+k+' (od następnej gry)');say('Graczy '+k);return true}}
+  if(/\b(dalej|nastepny|nastepna|kolejny|kolejna)\b/.test(n)){Game.next();return true}
+  if(/\bcofnij\b/.test(n)){Game.undo();return true}
+  if(/\b(pauza|wstrzymaj)\b/.test(n)){if(det.on)toggleDet();return true}
+  if(/\b(wznow|wznawiam)\b/.test(n)){if(!det.on)toggleDet();return true}
+  if(/\b(wynik|ile zostalo|stan gry|punkty)\b/.test(n)){sayScores();return true}
+  if(/\b(wylacz|zamknij)\w* (system|komputer|darto)\b/.test(n)){askOff(false);return true}
+  if(/\b(restart\w*|zrestartuj)\w* (system|komputer)\b/.test(n)){askOff(true);return true}
+  if(/\bpopraw\w*\b/.test(n)){
+    if(!G)return true;
+    let i=-1;
+    if(/\b(pierwsz\w*|1)\b/.test(n))i=0;else if(/\b(drug\w*|2)\b/.test(n))i=1;else if(/\b(trzeci\w*|3)\b/.test(n))i=2;
+    if(i<0||i>=G.turn.length){toast('Nie ma takiej rzutki w tej turze');return true}
+    const rest=n.includes(' na ')?n.split(' na ').slice(1).join(' na '):n.replace(/\bpopraw\w*\b/,'').replace(/\b(pierwsz\w*|drug\w*|trzeci\w*)\b/,'');
+    const d=parseDart(rest);if(d){Game.edit(i,d);say('Poprawione, '+spoken(d))}
+    return true}
+  if(/\b(rzut|dodaj|wpisz)\b/.test(n)){
+    const d=parseDart(n.replace(/\b(rzut|dodaj|wpisz)\b/g,' '));
+    if(d){Game.add(d);return true}}
+  return false;
+}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,recOn=false,recErr=0;
+function setHeard(t,ok){const h=$('#heard');h.textContent=t;h.className=ok?'ok':''}
+const WAKE=/(?:\b(?:hej|hey|ej|hejka|halo)\s+(?:darto|dar\s*to|darta|dartu|darte|dart\s*o)\b)|\bdarto\b/;
+let awake=0,pendingOff=0,pendingRestart=false,busy=false;
+const onPC=()=>/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+function askOff(restart){if(!onPC()){say('Na telefonie nie wyłączam systemu. Możesz zakończyć grę.');return}pendingOff=performance.now();pendingRestart=restart;say((restart?'Zrestartować':'Wyłączyć')+' system? Powiedz: tak.');setHeard('Potwierdź: „tak” albo „nie”',true)}
+async function doShutdown(){
+  if(!/^http/.test(location.protocol)){say('Wyłączanie działa tylko, gdy DARTO jest uruchomione plikiem start.');return}
+  say(pendingRestart?'Restartuję.':'Wyłączam system. Do zobaczenia!');
+  try{await fetch('/api/'+(pendingRestart?'restart':'shutdown'),{method:'POST',headers:{'X-Darto':'1'}})}
+  catch(e){toast('Nie udało się połączyć z serwerem DARTO')}
+}
+function command(text,alts){
+  for(const a of (alts||[text])){if(execCmd(a)){setHeard('„'+a.trim()+'”',true);return}}
+  if(!S.apiKey){setHeard('Nie rozumiem: „'+text+'”');say('Nie rozumiem. Dodaj klucz API w ustawieniach.');return}
+  askClaude(text);
+}
+function handleVoice(alts){
+  if(('speechSynthesis' in window&&speechSynthesis.speaking)||performance.now()-speakEnd<800)return;
+  recErr=0;
+  const now=performance.now(),a0=alts[0].trim(),n0=norm(a0);
+  if(pendingOff&&now-pendingOff<12000){
+    if(/\b(tak|potwierdzam|wylacz)\b/.test(n0)){pendingOff=0;doShutdown();return}
+    if(/\b(nie|anuluj)\b/.test(n0)){pendingOff=0;say('Anulowano.');setHeard('Anulowano');return}
+  }
+  for(const a of alts){const n=norm(a),m=n.match(WAKE);
+    if(m){const rest=n.slice(m.index+m[0].length).trim();
+      if(rest.length<2){awake=now;setHeard('Słucham…',true);say('Słucham');return}
+      awake=0;command(rest);return}}
+  if(awake&&now-awake<10000){awake=0;command(a0,alts);return}
+  if(!S.wakeOnly){for(const a of alts){if(execCmd(a)){setHeard('„'+a.trim()+'”',true);return}}}
+  setHeard(S.wakeOnly?'Powiedz „Hej Darto”':'Nie rozumiem: „'+a0+'”');
+}
+
+/* ---------- Claude (Anthropic API) ---------- */
+const SYS=`Jesteś DARTO, głosowym asystentem automatycznej gry w darta w garażu. Dostajesz stan gry (JSON) i polecenie gracza rozpoznane z mowy po polsku. Rozpoznawanie mowy robi błędy: liczby mogą być słownie lub cyframi, "szesnastka" = 16, "potrójna/tripel/T" = triple, "podwójna/dabel/D" = double, "bull/byk/środek/50" = segment 25 z multiplier 2, "zielone/25" = segment 25 z multiplier 1, "pudło" = segment 0.
+Polecenia wykonujesz, wywołując narzędzia. Możesz wywołać kilka naraz, w kolejności wykonania. Imiona dopasuj do graczy ze stanu gry, nawet przy błędach rozpoznawania. "Ja" to aktualny gracz, chyba że z kontekstu wynika inaczej.
+Na pytania (ile zostało, jak zamknąć, kto prowadzi, zasady gry) odpowiadasz ze stanu gry i wiedzy o darcie, bez narzędzi.
+Zawsze napisz też jedno krótkie zdanie po polsku (najwyżej 12 słów), które lektor przeczyta na głos jako potwierdzenie albo odpowiedź. Bez emotek i formatowania.
+Jeśli polecenie jest niejasne, nic nie zmieniaj i krótko poproś o powtórzenie.
+shutdown_system wywołuj tylko wtedy, gdy gracz wyraźnie prosi o wyłączenie albo restart komputera lub systemu.`;
+const SEG={type:'integer',description:'Pole 1-20; 25 = bull (z multiplier 2 to 50 pkt); 0 = pudło'};
+const MUL={type:'integer',enum:[1,2,3],description:'1 single, 2 double, 3 triple'};
+const TOOLS=[
+  {name:'start_game',description:'Rozpoczyna nową grę.',input_schema:{type:'object',properties:{
+    mode:{type:'string',enum:['x01','cricket','atc','bob','sh','free'],description:"x01 = 301/501/701, cricket, atc = Around the Clock, bob = Bob's 27, sh = Shanghai, free = trening"},
+    players:{type:'array',items:{type:'string'},description:'Imiona w kolejności rzucania. Pomiń, żeby użyć zapisanych graczy.'},
+    start:{type:'integer',enum:[301,501,701]},out:{type:'string',enum:['double','single','master']},double_in:{type:'boolean'},
+    cut_throat:{type:'boolean'},round_limit:{type:'integer',description:'0 = bez limitu'},multiplier_advances:{type:'boolean'},shanghai_rounds:{type:'integer',enum:[7,20]}},required:['mode']}},
+  {name:'change_dart',description:'Zmienia albo dopisuje rzutkę w turze gracza, także w turze już zakończonej. Kolejne tury przeliczają się same.',input_schema:{type:'object',properties:{
+    player:{type:'string',description:'Imię gracza; pomiń = aktualny gracz'},turns_ago:{type:'integer',description:'0 = ostatnia tura tego gracza (bieżąca, jeśli ma już rzutki), 1 = przedostatnia'},
+    dart_index:{type:'integer',enum:[1,2,3]},segment:SEG,multiplier:MUL},required:['dart_index','segment']}},
+  {name:'add_dart',description:'Dodaje rzutkę do bieżącej tury aktualnego gracza.',input_schema:{type:'object',properties:{segment:SEG,multiplier:MUL},required:['segment']}},
+  {name:'undo',description:'Cofa ostatnie rzutki.',input_schema:{type:'object',properties:{count:{type:'integer',minimum:1,maximum:12}}}},
+  {name:'next_player',description:'Kończy turę i przechodzi do następnego gracza.',input_schema:{type:'object',properties:{}}},
+  {name:'set_score',description:'Ręcznie ustawia wynik gracza (X01: ile zostało; inne tryby: punkty).',input_schema:{type:'object',properties:{player:{type:'string'},score:{type:'integer'}},required:['player','score']}},
+  {name:'set_players',description:'Ustawia graczy na następną grę, nie zmienia trwającej.',input_schema:{type:'object',properties:{names:{type:'array',items:{type:'string'}}},required:['names']}},
+  {name:'detection',description:'Włącza albo wyłącza automatyczne wykrywanie rzutek z kamer.',input_schema:{type:'object',properties:{on:{type:'boolean'}},required:['on']}},
+  {name:'end_game',description:'Przerywa bieżącą grę.',input_schema:{type:'object',properties:{}}},
+  {name:'shutdown_system',description:'Wyłącza albo restartuje komputer DARTO. Gracz musi potwierdzić głosem.',input_schema:{type:'object',properties:{restart:{type:'boolean'}}}}
+];
+function gameState(){
+  if(!G)return{gra:null,zapisani_gracze:ng.names,tryby:Object.fromEntries(Object.entries(MODES).map(([k,M])=>[k,M.name]))};
+  const s={tryb:G.mode,nazwa:G.M.name,opcje:G.o,runda:G.round,koniec:G.over,zwyciezca:G.over?G.pl[G.win]:null,aktualny_gracz:G.pl[G.cur],
+    gracze:G.pl.map((p,i)=>({imie:p,wynik:G.M.big(G.st,i)})),
+    aktualna_tura:G.turn.map((d,i)=>({nr:i+1,rzut:d.l,punkty:d.v})),
+    poprzednie_tury:G.hist.slice(-8).map(h=>({gracz:G.pl[h.cur],runda:h.round,rzuty:h.turn.map(d=>d.l)})),
+    wykrywanie_kamer:det.on};
+  if(G.mode==='cricket')s.znaczniki_cricket=G.pl.map((p,i)=>Object.assign({imie:p},G.st.mk[i]));
+  if(G.mode==='x01'&&!G.over){const c=checkout(G.st.sc[G.cur],G.waiting?0:3-G.turn.length,G.o.out);s.podpowiedz_zakonczenia=c?c.map(d=>d.l).join(' '):null}
+  return s;
+}
+function findP(name){
+  if(!G)return -1;if(!name)return G.cur;
+  const n=norm(name);let i=G.pl.findIndex(p=>norm(p)===n);
+  if(i<0)i=G.pl.findIndex(p=>{const q=norm(p);return q.slice(0,3)===n.slice(0,3)});
+  return i;
+}
+const toDart=(s,m)=>!s?mk(0,0):s===50?mk(25,2):mk(s,m||1);
+function runTool(name,a){
+  switch(name){
+    case'start_game':{const M=MODES[a.mode];if(!M)return'Nie znam tego trybu.';
+      const o={};M.opts.forEach(op=>{o[op.k]=op.d});Object.assign(o,(store.opts||{})[a.mode]||{});
+      if(a.start)o.start=a.start;if(a.out)o.out=a.out;if(a.double_in!=null)o.inn=a.double_in?'double':'single';
+      if(a.cut_throat!=null)o.cut=!!a.cut_throat;if(a.round_limit!=null&&'rl' in o)o.rl=a.round_limit;
+      if(a.multiplier_advances!=null)o.mul=!!a.multiplier_advances;if(a.shanghai_rounds)o.r=a.shanghai_rounds;
+      if(a.players&&a.players.length){ng.names=a.players.slice(0,8);store.names=ng.names}
+      ng.mode=a.mode;store.mode=a.mode;store.opts=store.opts||{};store.opts[a.mode]=o;save();
+      document.querySelectorAll('.mod.on').forEach(m=>m.classList.remove('on'));
+      quiet=true;Game.create(a.mode,o,ng.names.slice());quiet=false;return''}
+    case'change_dart':{if(!G)return'Nie ma trwającej gry.';const p=findP(a.player);if(p<0)return'Nie znam gracza '+a.player+'.';
+      return Game.rewriteDart(p,a.turns_ago||0,(a.dart_index||1)-1,toDart(a.segment,a.multiplier))}
+    case'add_dart':if(!G)return'Nie ma trwającej gry.';quiet=true;Game.add(toDart(a.segment,a.multiplier));quiet=false;return'';
+    case'undo':for(let i=0;i<(a.count||1);i++)Game.undo();return'';
+    case'next_player':quiet=true;Game.next();quiet=false;return'';
+    case'set_score':{if(!G)return'Nie ma trwającej gry.';const p=findP(a.player);if(p<0)return'Nie znam gracza.';
+      const k=G.ts.sc?'sc':G.ts.pts?'pts':null;if(!k)return'W tym trybie nie ustawię wyniku.';
+      G.ts[k][p]=a.score;if(G.mode==='x01'&&p===G.cur)G.ts.ts=a.score;Game.replay();render();return''}
+    case'set_players':ng.names=(a.names||[]).slice(0,8);if(!ng.names.length)ng.names=['Gracz 1'];store.names=ng.names;save();return'';
+    case'detection':if(!!a.on!==det.on)toggleDet();return'';
+    case'end_game':G=null;render();return'';
+    case'shutdown_system':if(!onPC())return'Na telefonie nie wyłączam systemu.';pendingOff=performance.now();pendingRestart=!!a.restart;setHeard('Potwierdź: „tak” albo „nie”',true);
+      return(a.restart?'Zrestartować':'Wyłączyć')+' system? Powiedz: tak.';
+  }
+  return'';
+}
+async function askClaude(text){
+  if(busy){say('Chwila, jeszcze myślę.');return}
+  busy=true;setHeard('Myślę… „'+text+'”',true);
+  const ctrl=new AbortController(),to=setTimeout(()=>ctrl.abort(),20000);
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ctrl.signal,
+      headers:{'x-api-key':S.apiKey,'anthropic-version':'2023-06-01','content-type':'application/json','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:S.model,max_tokens:700,system:SYS,tools:TOOLS,
+        messages:[{role:'user',content:'STAN GRY:\n'+JSON.stringify(gameState())+'\n\nPOLECENIE GRACZA (rozpoznana mowa): '+text}]})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){const msg=(j.error&&j.error.message)||('HTTP '+r.status);toast('Claude: '+msg);setHeard('Błąd: '+msg);
+      say(r.status===401?'Zły klucz API.':'Błąd połączenia z Claude.');return}
+    const out=[];
+    for(const b of j.content||[]){
+      if(b.type==='text'&&b.text.trim())out.push(b.text.trim());
+      else if(b.type==='tool_use'){const s=runTool(b.name,b.input||{});if(s)out.push(s)}}
+    const t=out.join(' ')||'Gotowe.';
+    setHeard('„'+text+'” → '+t,true);say(t);
+  }catch(e){toast(e.name==='AbortError'?'Claude nie odpowiedział na czas':'Brak połączenia z internetem');say('Brak połączenia.')}
+  finally{clearTimeout(to);busy=false}
+}
+$('#cmdGo').onclick=()=>{const t=$('#cmdTxt').value.trim();if(!t)return;$('#cmdTxt').value='';command(t,[t])};
+$('#cmdTxt').addEventListener('keydown',e=>{if(e.key==='Enter')$('#cmdGo').click()});
+function micStart(){
+  if(!SR){toast('Ta przeglądarka nie obsługuje komend głosowych. Użyj Google Chrome.');return false}
+  rec=new SR();rec.lang='pl-PL';rec.continuous=true;rec.interimResults=false;rec.maxAlternatives=3;
+  rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(!e.results[i].isFinal)continue;
+    handleVoice(Array.from(e.results[i]).map(a=>a.transcript))}};
+  rec.onerror=e=>{
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'){toast('Brak zgody na mikrofon');setMic(false)}
+    else if(e.error==='network'){recErr++;if(recErr>=3){toast('Komendy głosowe wymagają internetu');setMic(false)}}
+    else if(e.error==='audio-capture'){toast('Nie znaleziono mikrofonu');setMic(false)}};
+  rec.onend=()=>{if(recOn)setTimeout(()=>{if(recOn)try{rec.start()}catch(e){}},300)};
+  try{rec.start()}catch(e){}
+  return true;
+}
+function setMic(on){
+  if(on&&!recOn){recOn=micStart()}
+  else if(!on&&recOn){recOn=false;if(rec)try{rec.stop()}catch(e){}}
+  S.voiceCmd=recOn;saveS();
+  $('#bMic').textContent=recOn?'Mikrofon: wł.':'Mikrofon: wył.';$('#bMic').classList.toggle('pri',recOn);
+  if(!recOn)$('#heard').textContent='';
+}
+$('#bMic').onclick=()=>setMic(!recOn);
+
+/* ---------- telefon: przycisk MÓW, ekran zawsze włączony, instalacja ---------- */
+let one=null;
+$('#talk').onclick=()=>{
+  if(recOn){awake=performance.now();setHeard('Słucham…',true);say('Słucham');return}
+  if(!SR){toast('Ta przeglądarka nie rozpoznaje mowy. Użyj Chrome.');return}
+  if(one){try{one.stop()}catch(e){}return}
+  one=new SR();one.lang='pl-PL';one.interimResults=false;one.maxAlternatives=3;
+  $('#talk').classList.add('on');setHeard('Słucham…',true);
+  one.onresult=e=>{const alts=Array.from(e.results[0]).map(a=>a.transcript);command(alts[0].trim(),alts)};
+  one.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted')toast('Mikrofon: '+e.error)};
+  one.onend=()=>{one=null;$('#talk').classList.remove('on')};
+  try{one.start()}catch(e){one=null;$('#talk').classList.remove('on')}
+};
+let wl=null;
+async function keepAwake(){
+  try{if('wakeLock' in navigator&&document.visibilityState==='visible'&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){}
+}
+document.addEventListener('visibilitychange',keepAwake);
+document.addEventListener('click',keepAwake);
+keepAwake();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+/* ---------- start ---------- */
+if(S.voiceCmd)setTimeout(()=>setMic(true),500);
+$('#board').innerHTML=boardSVG();
+render();loop();
+if('speechSynthesis' in window)speechSynthesis.getVoices();
+(async()=>{
+  if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&store.cams&&store.cams.some(Boolean)){
+    try{const devs=await listDevices();camDevs=devs;const used=new Set();
+      for(const s of [0,1]){const w=store.cams[s];if(!w)continue;
+        if(w.id==='__env'){await startCam(s,'__env',w.label).catch(e=>toast(e.message));continue}
+        const d=devs.find(x=>x.deviceId===w.id&&!used.has(x.deviceId))||devs.find(x=>x.label&&x.label===w.label&&!used.has(x.deviceId));
+        if(d){used.add(d.deviceId);await startCam(s,d.deviceId,d.label).catch(e=>toast(e.message))}}
+    }catch(e){}
+  }
+  openNew();
+})();
+}
+</script>
+</body>
